@@ -1,0 +1,316 @@
+/* ===== RESPONSIVE: CAMBIOS PARA PANTALLAS MÁS PEQUEÑAS ===== */
+
+
+/* ===== TABLETS Y PANTALLAS MEDIANAS (hasta 1024px) ===== */
+@media (max-width: 1024px) {
+
+    /* Cabeceras */
+    .cabecera {
+        flex-wrap: wrap;
+        gap: 12px 16px;
+        padding: 14px 20px;
+    }
+
+    .cabecera-acciones {
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    /* Panel */
+    .pagina-panel {
+        height: auto;
+        min-height: 100vh;
+    }
+
+    .zonas {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 20px;
+        padding: 20px;
+    }
+
+    .tarjeta-zona {
+        min-height: 260px;
+    }
+
+    /* Sala */
+    .vista-puestos.filas-3 {
+        --alto-puesto: clamp(110px, calc((100vh - 325px) / 3), 320px);
+    }
+
+    .vista-puestos.filas-2,
+    .vista-puestos.filas-1 {
+        --alto-puesto: clamp(110px, calc((100vh - 285px) / 2), 320px);
+    }
+}
+
+
+/* ===== MÓVILES Y TABLETS EN VERTICAL (hasta 768px) ===== */
+@media (max-width: 768px) {
+
+    /* Cabeceras */
+    .cabecera {
+        flex-direction: column;
+        align-items: stretch;
+        text-align: center;
+    }
+
+    .cabecera-marca {
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .logo-cabecera {
+        height: 56px;
+    }
+
+    .cabecera-titulo {
+        font-size: 1.2rem;
+    }
+
+    .cabecera-acciones {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .usuario-activo {
+        justify-content: center;
+    }
+
+    .boton-cabecera,
+    .boton-salir,
+    .boton-cierre {
+        display: block;
+        padding: 12px 14px;
+        text-align: center;
+    }
+
+    /* Desplegable de salas */
+    .selector-sala {
+        justify-content: center;
+    }
+
+    .selector-sala select {
+        flex: 1;
+        min-height: 44px;
+    }
+
+    /* Login */
+    .login-panel {
+        width: 90%;
+        padding: 24px 20px 20px;
+    }
+
+    .logo-login {
+        width: 180px;
+    }
+
+    /* Panel */
+    .zonas {
+        grid-template-columns: 1fr;
+        gap: 16px;
+        padding: 16px;
+    }
+
+    .tarjeta-zona {
+        min-height: 200px;
+        padding: 24px 16px;
+    }
+
+    .icono-dashboard {
+        font-size: 3rem;
+    }
+
+    .tarjeta-zona h2 {
+        font-size: 1.3rem;
+    }
+
+    /* Sala y ocupados */
+    :root,
+    .vista-puestos.filas-1,
+    .vista-puestos.filas-2,
+    .vista-puestos.filas-3 {
+        --ancho-puesto: 150px;
+        --alto-puesto: 170px;
+    }
+
+    .vista-puestos,
+    .vista-ocupados {
+        padding: 12px 16px;
+    }
+
+    .vista-puestos {
+        align-self: stretch;
+    }
+
+    .lista-squad,
+    .lista-solo,
+    .lista-party,
+    .lista-duo,
+    .lista-ocupados {
+        justify-content: center;
+        gap: 12px;
+    }
+
+
+    .grupo-formato {
+        margin-bottom: 20px;
+    }
+    /* Filtros */
+    .caja-filtros {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .filtro select,
+    .filtro input {
+        width: 100%;
+        min-height: 44px;
+    }
+
+    .filtro-botones {
+        flex-direction: column;
+    }
+
+    .boton-filtrar,
+    .boton-limpiar {
+        display: block;
+        width: 100%;
+        padding: 12px;
+        text-align: center;
+    }
+
+    /* Histórico */
+    .contenido-historico {
+        padding: 16px 12px;
+    }
+
+    .cabecera-historico-tabla {
+        padding: 16px;
+    }
+
+    .tabla-historico th,
+    .tabla-historico td {
+        padding: 10px 12px;
+        font-size: 0.85rem;
+    }
+}
+
+
+/* ===== MÓVILES PEQUEÑOS (hasta 480px) ===== */
+@media (max-width: 480px) {
+
+    /* Login */
+    .pagina-login {
+        padding: 12px;
+    }
+
+    .login-panel {
+        padding: 20px 16px 16px;
+    }
+
+    .logo-login {
+        width: 150px;
+    }
+
+    .login-formulario .campo {
+        margin-bottom: 14px;
+    }
+
+    /* Sala y ocupados */
+    .caja-pareja {
+        gap: 8px;
+    }
+
+    .nombre-puesto {
+        font-size: 0.95rem;
+    }
+
+    /* Histórico */
+    .tabla-historico th,
+    .tabla-historico td {
+        padding: 8px 10px;
+        font-size: 0.8rem;
+    }
+}
+
+@media (max-width: 768px) {
+    .gestion-sala {
+        margin: 16px 12px 0;
+        padding: 16px;
+    }
+
+    .acciones-sala,
+    .acciones-sala form,
+    .acciones-sala .boton-accion-sala,
+    .formulario-gamemaster > button,
+    .formulario-puesto > button {
+        width: 100%;
+    }
+
+    .formulario-gamemaster,
+    .formulario-puesto {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 16px;
+    }
+
+    .formulario-gamemaster .filtro,
+    .formulario-puesto .filtro {
+        width: 100%;
+    }
+
+    .formulario-gamemaster input,
+    .formulario-puesto input,
+    .formulario-puesto select {
+        width: 100%;
+        min-height: 44px;
+    }
+
+    .fila-gestion-puesto {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .formulario-renombrar-puesto {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .formulario-renombrar-puesto input,
+    .formulario-renombrar-puesto button,
+    .fila-gestion-puesto > form:last-child button {
+        width: 100%;
+        min-height: 42px;
+    }
+}
+
+
+/* ===== CAPACIDAD (PANEL Y SALA) EN PANTALLAS PEQUEÑAS ===== */
+@media (max-width: 768px) {
+
+    .badge-capacidad {
+        white-space: normal;
+    }
+
+    .tarjeta-zona {
+        min-height: 0;
+    }
+}
+
+/* ===== MÓVILES PEQUEÑOS: TÍTULO DEL MÓDULO DÚO (hasta 480px) ===== */
+@media (max-width: 480px) {
+    .titulo-modulo {
+        font-size: 0.7rem;
+    }
+}
+
+/* ===== MÓVILES MUY ESTRECHOS (hasta 360px) ===== */
+@media (max-width: 360px) {
+    :root,
+    .vista-puestos.filas-1,
+    .vista-puestos.filas-2,
+    .vista-puestos.filas-3 {
+        --ancho-puesto: 120px;
+        --alto-puesto: 150px;
+    }
+}
