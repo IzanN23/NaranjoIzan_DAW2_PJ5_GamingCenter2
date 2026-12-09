@@ -1185,3 +1185,324 @@ body > .mensaje-aviso {
     color: var(--color-pc);
     font-weight: bold;
 }
+
+
+/* =====================================================================
+   AMPLIACIÓN: RESERVAS, INVENTARIO, MANTENIMIENTO Y GESTIÓN
+   ===================================================================== */
+
+:root {
+    --color-reservado: #facc15;
+    --color-averiado: #8b949e;
+}
+
+/* ===== PANEL: BARRA DE SECCIONES DE GESTIÓN Y MINIATURAS DE SALA ===== */
+
+.barra-gestion {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 14px 24px 0;
+}
+
+.barra-gestion .boton-cabecera {
+    background-color: rgba(13, 17, 23, 0.75);
+}
+
+.lista-salas .nombre-sala {
+    flex: 1;
+}
+
+.miniatura-sala {
+    width: 28px;
+    height: 28px;
+    object-fit: cover;
+    border-radius: 6px;
+    border: 1px solid var(--borde);
+}
+
+.miniatura-tabla {
+    width: 64px;
+    height: 44px;
+    object-fit: cover;
+    border-radius: 6px;
+    border: 1px solid var(--borde);
+}
+
+/* ===== SALA: IMAGEN EN LA CABECERA, LEYENDA Y CAJAS DE MÓDULO ===== */
+
+.titulo-sala-imagen {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.imagen-cabecera-sala {
+    width: 48px;
+    height: 48px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid var(--borde);
+}
+
+.leyenda-estados {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 18px;
+    padding: 10px 24px 0;
+    font-size: 0.8rem;
+}
+
+.lista-modulos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px;
+}
+
+/* Cada módulo es una caja con borde discontinuo y su nombre encima (como los dúos de antes) */
+.caja-modulo {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 16px 8px 8px;
+    border: 1px dashed var(--borde);
+    border-radius: var(--radio);
+    position: relative;
+    margin-top: 8px;
+    min-width: 200px;
+}
+
+.caja-modulo > .mensaje-vacio {
+    padding: 20px;
+    font-size: 0.85rem;
+}
+
+/* ===== ESTADO: RESERVADO (LÍNEA AMARILLA) Y AVERIADO (GRIS) ===== */
+
+.estado-reservado {
+    color: var(--color-reservado);
+}
+
+.tarjeta-puesto.estado-reservado {
+    border: 1px solid rgba(250, 204, 21, 0.2);
+    border-top: 3px solid var(--color-reservado);
+    background: linear-gradient(180deg, rgba(250, 204, 21, 0.05) 0%, rgba(13, 17, 23, 1) 100%);
+}
+
+.estado-reservado .texto-estado {
+    color: var(--color-reservado);
+    text-shadow: 0 0 8px rgba(250, 204, 21, 0.6);
+}
+
+.estado-reservado .icono-pantalla {
+    border-color: var(--color-reservado);
+}
+
+.tarjeta-puesto.estado-averiado {
+    border: 1px solid var(--borde);
+    border-top: 3px solid var(--color-averiado);
+    opacity: 0.6;
+}
+
+.estado-averiado .texto-estado {
+    color: var(--color-averiado);
+}
+
+/* Las tarjetas que no se pueden pulsar (div) no se mueven al pasar el ratón */
+div.tarjeta-puesto:hover {
+    transform: none;
+    filter: none;
+}
+
+/* ===== TABLAS DE GESTIÓN: ACCIONES, ETIQUETAS Y TEXTOS ===== */
+
+/* La celda sigue siendo una celda de tabla: los formularios van en línea y bajan de fila si no caben */
+.celda-acciones {
+    white-space: normal;
+    min-width: 230px;
+}
+
+.celda-acciones form,
+.celda-acciones > a {
+    display: inline-flex;
+    vertical-align: middle;
+    margin: 3px 4px 3px 0;
+}
+
+a.boton-accion-sala {
+    display: inline-block;
+    text-decoration: none;
+    font-size: 0.85rem;
+}
+
+.celda-acciones .boton-accion-sala {
+    padding: 6px 10px;
+    font-size: 0.8rem;
+}
+
+.formulario-asignar {
+    display: flex;
+    gap: 6px;
+}
+
+.formulario-asignar select,
+.formulario-gamemaster select {
+    padding: 8px 12px;
+    background-color: var(--bg-input);
+    border: 1px solid var(--borde);
+    border-radius: 8px;
+    color: var(--texto);
+    color-scheme: dark;
+}
+
+.formulario-asignar select {
+    padding: 6px 8px;
+    max-width: 230px;
+    font-size: 0.8rem;
+}
+
+.texto-secundario {
+    color: var(--texto-secundario);
+}
+
+.etiqueta-rol {
+    display: inline-block;
+    padding: 3px 10px;
+    border: 1px solid var(--borde);
+    border-radius: 20px;
+    font-size: 0.75rem;
+    color: var(--texto-secundario);
+}
+
+.rol-admin {
+    border-color: var(--color-ocupado);
+    color: var(--color-ocupado);
+}
+
+.rol-gerente {
+    border-color: var(--color-vip);
+    color: var(--color-vip);
+}
+
+.rol-gamemaster {
+    border-color: var(--color-pc);
+    color: var(--color-pc);
+}
+
+.rol-mantenimiento {
+    border-color: var(--color-consola);
+    color: var(--color-consola);
+}
+
+.rol-operativo,
+.evento-reparacion,
+.evento-asignacion {
+    border-color: var(--color-libre);
+    color: var(--color-libre);
+}
+
+.rol-averiado,
+.evento-averia,
+.evento-cancelacion {
+    border-color: var(--color-ocupado);
+    color: var(--color-ocupado);
+}
+
+.evento-reserva {
+    border-color: var(--color-reservado);
+    color: var(--color-reservado);
+}
+
+.cabecera-historico-tabla > .boton-limpiar {
+    white-space: nowrap;
+}
+
+/* ===== HISTÓRICO: PESTAÑAS ===== */
+
+.pestanas {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid var(--borde);
+}
+
+.pestana {
+    padding: 10px 18px;
+    border: 1px solid transparent;
+    border-bottom: none;
+    border-radius: 8px 8px 0 0;
+    color: var(--texto-secundario);
+    text-decoration: none;
+}
+
+.pestana:hover {
+    color: var(--texto);
+}
+
+.pestana-activa {
+    background-color: var(--bg-tarjeta);
+    border-color: var(--borde);
+    color: var(--color-pc);
+    font-weight: bold;
+}
+
+/* ===== ALINEACIÓN DE FORMULARIOS Y FILTROS =====
+   Antes los campos salían descuadrados por dos motivos:
+   1. Los campos con <small class="error-campo"> debajo eran más altos que los que no lo tenían,
+      y como el formulario alinea por abajo (align-items: flex-end), esos campos subían.
+      Ahora el mensaje de error va "flotando" debajo del campo (position: absolute) y no ocupa sitio.
+   2. Los input y los select tenían distinta altura y distinta letra. Ahora todos miden 40px,
+      igual que los botones, así todo queda en la misma línea. */
+
+.filtro {
+    position: relative;
+}
+
+.error-campo {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    min-height: 0;
+    margin-top: 4px;
+    font-size: 0.75rem;
+}
+
+/* Hueco debajo de cada fila para que se lea el mensaje de error sin pisar nada */
+.formulario-gamemaster,
+.formulario-puesto {
+    row-gap: 28px;
+    padding-bottom: 30px;
+}
+
+.filtro input,
+.filtro select {
+    height: 40px;
+    padding: 0 12px;
+    font-family: inherit;
+    font-size: 0.9rem;
+}
+
+/* El input file lleva su propio botón dentro: le dejamos un poco de margen arriba y abajo */
+.filtro input[type="file"] {
+    padding: 6px 12px;
+    font-size: 0.85rem;
+}
+
+.boton-filtrar,
+.boton-limpiar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 40px;
+    padding: 0 16px;
+    font-family: inherit;
+    white-space: nowrap;
+}
+
+/* La miniatura de "Imagen actual" (al editar una sala) con la misma altura que los campos */
+.filtro .miniatura-tabla {
+    height: 40px;
+}

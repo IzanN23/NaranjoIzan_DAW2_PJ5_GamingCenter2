@@ -2,36 +2,17 @@
 // PROCESO: CIERRE DE LOCAL
 // Se llama desde el botón "Cierre de Local" de ocupados.php y libera todos los puestos.
 
-session_start();
+require_once '../includes/proteger.php';
 
-if (!isset($_SESSION['usuario'])) {
-    header('Location: ../vistas/login.php');
-    exit();
-}
+$volver = '../vistas/ocupados.php';
 
-require_once '../bd/conexion.php';
+comprobarPost($volver);
 
-$mi_id = $_SESSION['usuario'];
+// Solo pueden cerrar el local el admin y el gerente. Esconder el botón no basta:
+// el rol se comprueba aquí también
+permitirRoles(['admin', 'gerente'], $mi_rol, $volver);
 
-// Solo puede cerrar el local el admin. Miramos el rol en la BD porque esconder
-// el botón no basta: cualquiera podría escribir esta URL a mano
-try {
-    $stmt = $conexion->prepare("SELECT rol FROM usuarios WHERE id_usuario = ?");
-    $stmt->execute([$mi_id]);
-    $usuario = $stmt->fetch(PDO::FETCH_ASSOC);
-} catch (PDOException $e) {
-    echo "Error al comprobar el usuario: " . $e->getMessage();
-    die();
-}
-
-if (!$usuario || $usuario['rol'] != 'admin') {
-    $_SESSION['error'] = 'Acceso denegado: solo un administrador puede hacer el cierre de local.';
-    header('Location: ../vistas/ocupados.php');
-    exit();
-}
-
-// Dos UPDATE que van juntos, así que usamos una transacción:
-// si falla uno, se deshace el otro
+// Varios cambios que van juntos, así que usamos una transacción
 try {
     $conexion->beginTransaction();
 
@@ -40,9 +21,11 @@ try {
     $stmt1->execute();
     $total_cerradas = $stmt1->rowCount();
 
-    // Y dejamos libres todos los puestos ocupados
-    $stmt2 = $conexion->prepare("UPDATE modulos SET estado = 'lliure' WHERE estado = 'ocupat'");
+    // Dejamos libres todos los puestos ocupados
+    $stmt2 = $conexion->prepare("UPDATE puestos SET estado = 'lliure' WHERE estado = 'ocupat'");
     $stmt2->execute();
+
+    registrarHistorial($conexion, $mi_id, 'cierre', 'Cierre de local: se liberaron ' . $total_cerradas . ' puestos');
 
     $conexion->commit();
 } catch (PDOException $e) {
@@ -52,6 +35,6 @@ try {
 }
 
 $_SESSION['exito'] = 'Cierre de local hecho: se han liberado ' . $total_cerradas . ' puestos.';
-header('Location: ../vistas/ocupados.php');
+header('Location: ' . $volver);
 exit();
 ?>

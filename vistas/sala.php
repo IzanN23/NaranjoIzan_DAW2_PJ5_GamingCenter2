@@ -1,13 +1,9 @@
 <?php
 // VISTA: SALA
-// Puestos de una sala por GET (sala.php?tipo=pc&id_sala=3), agrupados en Squad, Party, Dúo y Solo.
+// Puestos de una sala por GET (sala.php?tipo=pc&id_sala=3), agrupados por sus módulos reales
+// (Squad, Party, Dúo y Solo). Cada puesto sale Libre, Reservado, Ocupado o Averiado.
 
-session_start();
-
-if (!isset($_SESSION['usuario'])) {
-    header('Location: login.php');
-    exit();
-}
+require_once '../includes/proteger.php';
 
 // Sin zona en la URL no sabemos qué sala enseñar, así que volvemos al panel
 if (!isset($_GET['tipo'])) {
@@ -15,24 +11,11 @@ if (!isset($_GET['tipo'])) {
     exit();
 }
 
-require_once '../bd/conexion.php';
-require_once '../includes/funciones.php';
-
-if (!isset($_SESSION['token'])) {
-    $_SESSION['token'] = bin2hex(random_bytes(32));
-}
-
 $tipo = limpiarDato($_GET['tipo']);
 
 try {
-    $stmt = $conexion->prepare("SELECT rol FROM usuarios WHERE id_usuario = ?");
-    $stmt->execute([$_SESSION['usuario']]);
-    $usuario_activo = $stmt->fetch(PDO::FETCH_ASSOC);
-    $es_gamemaster = $usuario_activo && $usuario_activo['rol'] == 'gamemaster';
-
     // 1. Salas de esta zona para el desplegable
-    $sql = "SELECT id_sala, nombre, tipo FROM salas WHERE tipo = ? ORDER BY id_sala";
-    $stmt = $conexion->prepare($sql);
+    $stmt = $conexion->prepare("SELECT id_sala, nombre, tipo, imagen FROM salas WHERE tipo = ? ORDER BY id_sala");
     $stmt->execute([$tipo]);
     $salas = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
@@ -54,151 +37,117 @@ try {
         }
     }
 
-    // 2. Puestos de la sala elegida y quién los tiene ocupados (la ocupación con fecha_fin IS NULL).
-    // Usamos LEFT JOIN para que salgan también los puestos libres, que no tienen ocupación
-    // abierta: en ellos ocupado_por llega vacío
-    $sql = "SELECT modulos.id_modulo, modulos.nombre, modulos.tipo, modulos.estado,
-                   EXISTS (SELECT 1 FROM ocupaciones WHERE ocupaciones.id_modulo = modulos.id_modulo) AS tiene_historial,
-                   usuarios.nom_real AS ocupado_por
-            FROM modulos
-            LEFT JOIN ocupaciones ON ocupaciones.id_modulo = modulos.id_modulo AND ocupaciones.fecha_fin IS NULL
-            LEFT JOIN usuarios ON ocupaciones.id_usuario = usuarios.id_usuario
-            WHERE modulos.id_sala = ?
-            ORDER BY modulos.nombre";
+    // 2. Módulos de la sala, en el orden en que los pintamos
+    $sql = "SELECT id_modulo, nombre, tipo, capacidad FROM modulos
+            WHERE id_sala = ?
+            ORDER BY FIELD(tipo, 'squad', 'party', 'duo', 'solo'), nombre";
     $stmt = $conexion->prepare($sql);
     $stmt->execute([$sala_activa['id_sala']]);
-    $modulos = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $lista_modulos = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    // 3. Puestos de esos módulos y quién los tiene ocupados (ocupación con fecha_fin IS NULL).
+    //    LEFT JOIN para que salgan también los libres, que no tienen ocupación abierta
+    $sql = "SELECT p.id_puesto, p.codigo, p.tipo_equipo, p.estado, p.operativo, p.id_modulo,
+                   u.nom_real AS ocupado_por, u.id_usuario AS ocupado_id, " . SQL_COLUMNAS_RESERVA . "
+            FROM puestos p
+            JOIN modulos m ON p.id_modulo = m.id_modulo
+            LEFT JOIN ocupaciones o ON o.id_puesto = p.id_puesto AND o.fecha_fin IS NULL
+            LEFT JOIN usuarios u ON o.id_usuario = u.id_usuario
+            WHERE m.id_sala = ?
+            ORDER BY p.codigo";
+    $stmt = $conexion->prepare($sql);
+    $stmt->execute([$sala_activa['id_sala']]);
+    $lista_puestos = $stmt->fetchAll(PDO::FETCH_ASSOC);
 } catch (PDOException $e) {
     echo "Error al cargar la sala: " . $e->getMessage();
     die();
 }
 
-// Preparamos los datos de cada tarjeta y separamos los puestos por tipo de módulo
-$puestos_squad = [];
-$puestos_party = [];
-$puestos_duo = [];
-$puestos_solo = [];
+// Metemos cada puesto (ya preparado para la tarjeta) dentro de su módulo
+$modulos = [];
+foreach ($lista_modulos as $modulo) {
+    $modulo['puestos'] = [];
+    $modulos[$modulo['id_modulo']] = $modulo;
+}
 
+$todos_puestos = [];
+foreach ($lista_puestos as $puesto) {
+    $puesto = prepararTarjeta($puesto, $sala_activa['tipo'], $mi_id, $mi_rol, 'sala');
+    $modulos[$puesto['id_modulo']]['puestos'][] = $puesto;
+    $todos_puestos[] = $puesto;
+}
+
+// Separamos los módulos por tipo para pintar una sección por cada tipo
+$secciones = ['squad' => [], 'party' => [], 'duo' => [], 'solo' => []];
 foreach ($modulos as $modulo) {
-    if ($modulo['estado'] == 'lliure') {
-        $modulo['clase_estado'] = 'estado-libre';
-        $modulo['texto_estado'] = 'LIBRE';
-        $modulo['accion'] = 'Ocupar';
-    } else {
-        $modulo['clase_estado'] = 'estado-ocupado';
-        $modulo['texto_estado'] = 'OCUPADO';
-        $modulo['accion'] = 'Liberar';
-    }
-
-    $modulo['enlace'] = '../procs/cambiar_estado_proc.php?id_modulo=' . $modulo['id_modulo'];
-    $modulo['tipo_sala'] = $sala_activa['tipo'];
-    $modulo['imagen'] = imagenPuesto($modulo['nombre'], $sala_activa['tipo']);
-
-    if ($modulo['tipo'] == 'squad') {
-        $puestos_squad[] = $modulo;
-    } elseif ($modulo['tipo'] == 'party') {
-        $puestos_party[] = $modulo;
-    } elseif ($modulo['tipo'] == 'duo') {
-        $puestos_duo[] = $modulo;
-    } elseif ($modulo['tipo'] == 'solo') {
-        $puestos_solo[] = $modulo;
-    }
+    $modulo['resumen'] = resumenPuestos($modulo['puestos']);
+    $secciones[$modulo['tipo']][] = $modulo;
 }
 
-// Agrupamos los dúos de dos en dos: llenamos $pareja y, cuando tiene 2, la guardamos
-$parejas = [];
-$pareja = [];
-foreach ($puestos_duo as $puesto) {
-    $pareja[] = $puesto;
-    if (count($pareja) == 2) {
-        $parejas[] = $pareja;
-        $pareja = [];
-    }
-}
-// Si sobra uno (número impar), también lo guardamos
-if (!empty($pareja)) {
-    $parejas[] = $pareja;
-}
+$titulos_seccion = [
+    'squad' => 'Arena Squad',
+    'party' => 'Zona Party',
+    'duo' => 'Zona Dúo',
+    'solo' => 'Zona Solo'
+];
 
-// A cada pareja le ponemos su número (Módulo Dúo 1, 2...) y contamos sus libres
-$modulos_duo = [];
-$numero_modulo = 1;
-foreach ($parejas as $pareja) {
-    $modulos_duo[] = [
-        'numero' => $numero_modulo,
-        'puestos' => $pareja,
-        'resumen' => resumenPuestos($pareja)
-    ];
-    $numero_modulo++;
-}
+$total_sala = resumenPuestos($todos_puestos);
 
-// Puestos y libres de la sala entera y de cada bloque
-$total_sala = resumenPuestos($modulos);
-$total_squad = resumenPuestos($puestos_squad);
-$total_party = resumenPuestos($puestos_party);
-$total_duo = resumenPuestos($puestos_duo);
-$total_solo = resumenPuestos($puestos_solo);
-
-// Contamos las filas de zonas (Squad/Party, Dúo y Solo) para que el CSS reparta el alto
+// Contamos las filas (Squad/Party, Dúo y Solo) para que el CSS reparta el alto de las tarjetas
 $filas = 0;
-if (!empty($puestos_squad) || !empty($puestos_party)) {
+if (!empty($secciones['squad']) || !empty($secciones['party'])) {
     $filas++;
 }
-if (!empty($parejas)) {
+if (!empty($secciones['duo'])) {
     $filas++;
 }
-if (!empty($puestos_solo)) {
+if (!empty($secciones['solo'])) {
     $filas++;
 }
-
-// Y las tarjetas de la fila más larga (5 con Squad, 4 en consolas) para que reparta el ancho
-$columnas = max(count($puestos_squad), count($puestos_party), count($puestos_duo), count($puestos_solo));
 ?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?php echo htmlspecialchars($sala_activa['nombre']); ?> - Hidden Arena</title>
+    <title><?php echo escapar($sala_activa['nombre']); ?> - Hidden Arena</title>
     <link rel="icon" type="image/png" href="../img/logo-hidden-mini.png">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="../css/styles.css">
     <link rel="stylesheet" href="../css/responsive.css">
 </head>
 <body class="pagina-sala">
-    <!-- Cabecera: volver, nombre de la sala, capacidad y selector -->
+    <!-- Cabecera: volver, imagen y nombre de la sala, capacidad y selector -->
     <header class="cabecera cabecera-<?php echo $sala_activa['tipo']; ?>">
         <a href="dashboard.php" class="boton-volver">&lt; Volver</a>
 
         <div class="titulo-sala">
-            <h1 class="cabecera-titulo"><?php echo htmlspecialchars($sala_activa['nombre']); ?></h1>
-            <!-- Capacidad total y puestos libres y ocupados ahora -->
+            <div class="titulo-sala-imagen">
+                <img src="<?php echo escapar(imagenSala($sala_activa['imagen'])); ?>" alt="" class="imagen-cabecera-sala">
+                <h1 class="cabecera-titulo"><?php echo escapar($sala_activa['nombre']); ?></h1>
+            </div>
             <span class="badge-capacidad">
-                Capacidad total: <?php echo $total_sala['puestos']; ?> puestos
+                Capacidad: <?php echo $total_sala['puestos']; ?> puestos
                 | <span class="estado-libre"><?php echo textoCantidad($total_sala['libres'], 'libre', 'libres'); ?></span>
-                · <span class="estado-ocupado"><?php echo textoCantidad($total_sala['puestos'] - $total_sala['libres'], 'ocupado', 'ocupados'); ?></span>
+                · <span class="estado-ocupado"><?php echo textoCantidad($total_sala['puestos'] - $total_sala['libres'], 'no disponible', 'no disponibles'); ?></span>
             </span>
         </div>
 
         <div class="cabecera-acciones">
-            <!-- Quién está conectado -->
-            <?php if (isset($_SESSION['nom_real'])) { ?>
-                <div class="usuario-activo"><i class="fa-solid fa-user"></i> <?php echo htmlspecialchars($_SESSION['nom_real']); ?> (<?php echo htmlspecialchars($_SESSION['rol']); ?>)</div>
-            <?php } ?>
+            <div class="usuario-activo"><i class="fa-solid fa-user"></i> <?php echo escapar($usuario_activo['nom_real']); ?> (<?php echo NOMBRES_ROL[$mi_rol]; ?>)</div>
 
             <a href="historico.php?id_sala=<?php echo $sala_activa['id_sala']; ?>" class="boton-cabecera">Historial de Sala</a>
 
             <!-- Selector de sala: script.js envía el formulario al cambiarlo -->
             <form method="GET" action="sala.php" id="formulario-sala" class="selector-sala">
-                <!-- Reenviamos la zona para no perderla al cambiar de sala -->
                 <input type="hidden" name="tipo" value="<?php echo $sala_activa['tipo']; ?>">
                 <label for="id_sala">Sala:</label>
                 <select name="id_sala" id="id_sala">
                     <?php foreach ($salas as $sala) { ?>
                         <?php if ($sala['id_sala'] == $sala_activa['id_sala']) { ?>
-                            <option value="<?php echo $sala['id_sala']; ?>" selected><?php echo htmlspecialchars($sala['nombre']); ?></option>
+                            <option value="<?php echo $sala['id_sala']; ?>" selected><?php echo escapar($sala['nombre']); ?></option>
                         <?php } else { ?>
-                            <option value="<?php echo $sala['id_sala']; ?>"><?php echo htmlspecialchars($sala['nombre']); ?></option>
+                            <option value="<?php echo $sala['id_sala']; ?>"><?php echo escapar($sala['nombre']); ?></option>
                         <?php } ?>
                     <?php } ?>
                 </select>
@@ -206,154 +155,72 @@ $columnas = max(count($puestos_squad), count($puestos_party), count($puestos_duo
         </div>
     </header>
 
-    <?php
-    // Dejamos el error en un div oculto y script.js lo enseña en un SweetAlert
-    if (isset($_SESSION['error'])) {
-        echo "<div id='aviso-error' class='oculto'>" . htmlspecialchars($_SESSION['error']) . "</div>";
-        unset($_SESSION['error']);
-    }
-    if (isset($_SESSION['exito'])) {
-        echo "<div id='aviso-exito' class='oculto'>" . htmlspecialchars($_SESSION['exito']) . "</div>";
-        unset($_SESSION['exito']);
-    }
-    ?>
+    <?php include '../includes/avisos.php'; ?>
 
-    <?php if ($es_gamemaster) { ?>
+    <?php if ($mi_rol == 'gamemaster') { ?>
+        <!-- Acciones en bloque: solo para gamemasters -->
         <section class="gestion-sala">
-            <div class="cabecera-gestion-sala">
-                <h2>Acciones de sala</h2>
-                <p>La ocupación y liberación en bloque también queda registrada puesto por puesto en el historial.</p>
-            </div>
             <div class="acciones-sala">
-                <form method="POST" action="../procs/gestionar_sala_proc.php" data-confirmacion="ocupar">
-                    <input type="hidden" name="token" value="<?php echo htmlspecialchars($_SESSION['token']); ?>">
+                <form method="POST" action="../procs/gestionar_sala_proc.php" data-confirmacion="ocupar" data-titulo="¿Ocupar todos los puestos libres?" data-texto="Se registrará una ocupación para cada puesto libre de esta sala. Los que tienen una reserva hoy (en curso o más tarde) no se tocan.">
+                    <input type="hidden" name="token" value="<?php echo $_SESSION['token']; ?>">
                     <input type="hidden" name="id_sala" value="<?php echo $sala_activa['id_sala']; ?>">
-                    <input type="hidden" name="tipo_sala" value="<?php echo htmlspecialchars($sala_activa['tipo']); ?>">
                     <input type="hidden" name="accion" value="ocupar">
                     <button type="submit" class="boton-accion-sala">Ocupar todos los puestos libres</button>
                 </form>
-                <form method="POST" action="../procs/gestionar_sala_proc.php" data-confirmacion="liberar">
-                    <input type="hidden" name="token" value="<?php echo htmlspecialchars($_SESSION['token']); ?>">
+                <form method="POST" action="../procs/gestionar_sala_proc.php" data-confirmacion="liberar" data-titulo="¿Liberar tus puestos de esta sala?" data-texto="Los puestos ocupados por otros gamemasters no se modificarán.">
+                    <input type="hidden" name="token" value="<?php echo $_SESSION['token']; ?>">
                     <input type="hidden" name="id_sala" value="<?php echo $sala_activa['id_sala']; ?>">
-                    <input type="hidden" name="tipo_sala" value="<?php echo htmlspecialchars($sala_activa['tipo']); ?>">
                     <input type="hidden" name="accion" value="liberar">
                     <button type="submit" class="boton-accion-sala boton-liberar-sala">Liberar mis puestos de esta sala</button>
                 </form>
+                <a href="reservas.php?id_sala=<?php echo $sala_activa['id_sala']; ?>" class="boton-accion-sala">Reservas de esta sala</a>
             </div>
-
-            <details class="gestion-puestos">
-                <summary>Editar, añadir o eliminar puestos</summary>
-                <p class="ayuda-gestion">Cada puesto nuevo se añade como un sitio individual. Solo se pueden eliminar puestos libres sin historial.</p>
-                <form method="POST" action="../procs/gestionar_modulo_proc.php" class="formulario-puesto">
-                    <input type="hidden" name="token" value="<?php echo htmlspecialchars($_SESSION['token']); ?>">
-                    <input type="hidden" name="id_sala" value="<?php echo $sala_activa['id_sala']; ?>">
-                    <input type="hidden" name="tipo_sala" value="<?php echo htmlspecialchars($sala_activa['tipo']); ?>">
-                    <input type="hidden" name="accion" value="anadir">
-                    <div class="filtro">
-                        <label for="nuevo-puesto">Nombre del puesto</label>
-                        <input type="text" id="nuevo-puesto" name="nombre" maxlength="50" required>
-                    </div>
-                    <div class="filtro">
-                        <label for="tipo-puesto">Tipo</label>
-                        <select id="tipo-puesto" name="tipo" required>
-                            <option value="squad">Squad</option>
-                            <option value="party">Party</option>
-                            <option value="duo">Dúo</option>
-                            <option value="solo">Solo</option>
-                        </select>
-                    </div>
-                    <button type="submit" class="boton-accion-sala">Añadir puesto</button>
-                </form>
-
-                <div class="lista-gestion-puestos">
-                    <?php foreach ($modulos as $puesto_gestion) { ?>
-                        <div class="fila-gestion-puesto">
-                            <form method="POST" action="../procs/gestionar_modulo_proc.php" class="formulario-renombrar-puesto">
-                                <input type="hidden" name="token" value="<?php echo htmlspecialchars($_SESSION['token']); ?>">
-                                <input type="hidden" name="id_sala" value="<?php echo $sala_activa['id_sala']; ?>">
-                                <input type="hidden" name="tipo_sala" value="<?php echo htmlspecialchars($sala_activa['tipo']); ?>">
-                                <input type="hidden" name="id_modulo" value="<?php echo $puesto_gestion['id_modulo']; ?>">
-                                <input type="hidden" name="accion" value="renombrar">
-                                <label for="nombre-puesto-<?php echo $puesto_gestion['id_modulo']; ?>">
-                                    <?php echo htmlspecialchars($puesto_gestion['nombre']); ?>
-                                    (<?php echo htmlspecialchars($puesto_gestion['tipo']); ?>)
-                                </label>
-                                <input type="text" id="nombre-puesto-<?php echo $puesto_gestion['id_modulo']; ?>" name="nombre" maxlength="50" value="<?php echo htmlspecialchars($puesto_gestion['nombre']); ?>" required>
-                                <button type="submit" class="boton-accion-sala">Guardar nombre</button>
-                            </form>
-                            <form method="POST" action="../procs/gestionar_modulo_proc.php" data-confirmacion="eliminar">
-                                <input type="hidden" name="token" value="<?php echo htmlspecialchars($_SESSION['token']); ?>">
-                                <input type="hidden" name="id_sala" value="<?php echo $sala_activa['id_sala']; ?>">
-                                <input type="hidden" name="tipo_sala" value="<?php echo htmlspecialchars($sala_activa['tipo']); ?>">
-                                <input type="hidden" name="id_modulo" value="<?php echo $puesto_gestion['id_modulo']; ?>">
-                                <input type="hidden" name="accion" value="eliminar">
-                                <button type="submit" class="boton-accion-sala boton-liberar-sala" <?php echo $puesto_gestion['estado'] != 'lliure' || $puesto_gestion['tiene_historial'] ? 'disabled' : ''; ?>>Eliminar puesto</button>
-                            </form>
-                        </div>
-                    <?php } ?>
-                </div>
-            </details>
+        </section>
+    <?php } elseif ($mi_rol == 'admin' || $mi_rol == 'mantenimiento') { ?>
+        <section class="gestion-sala">
+            <div class="acciones-sala">
+                <a href="inventario.php?id_sala=<?php echo $sala_activa['id_sala']; ?>" class="boton-accion-sala">Añadir o retirar puestos de esta sala</a>
+            </div>
         </section>
     <?php } ?>
 
-    <!-- Puestos por zonas; filas-N y columnas-N sirven al CSS para el tamaño de las tarjetas -->
-    <main class="vista-puestos filas-<?php echo $filas; ?> columnas-<?php echo $columnas; ?>">
+    <!-- Leyenda de colores -->
+    <div class="leyenda-estados">
+        <span class="estado-libre">● Libre</span>
+        <span class="estado-reservado">● Reservado más tarde</span>
+        <span class="estado-ocupado">● Ocupado (también por reserva en curso)</span>
+    </div>
+
+    <!-- Puestos por módulos; filas-N sirve al CSS para el alto de las tarjetas -->
+    <main class="vista-puestos filas-<?php echo $filas; ?>">
         <?php if (empty($modulos)) { ?>
-            <p class="mensaje-vacio">Esta sala todavía no tiene puestos.</p>
+            <p class="mensaje-vacio">Esta sala todavía no tiene módulos.</p>
         <?php } ?>
 
-        <?php if (!empty($puestos_squad)) { ?>
-            <section class="grupo-formato">
-                <h3 class="titulo-formato">Arena Squad <span class="capacidad-bloque">— Capacidad: <?php echo $total_squad['puestos']; ?> puestos (<?php echo $total_squad['libres']; ?>/<?php echo $total_squad['puestos']; ?> libres)</span></h3>
-                <div class="lista-squad">
-                    <?php foreach ($puestos_squad as $puesto) { ?>
-                        <?php include '../includes/tarjeta_puesto.php'; ?>
-                    <?php } ?>
-                </div>
-            </section>
-        <?php } ?>
-
-        <?php if (!empty($puestos_party)) { ?>
-            <section class="grupo-formato">
-                <h3 class="titulo-formato">Zona Party <span class="capacidad-bloque">— Capacidad: <?php echo $total_party['puestos']; ?> puestos (<?php echo $total_party['libres']; ?>/<?php echo $total_party['puestos']; ?> libres)</span></h3>
-                <div class="lista-party">
-                    <?php foreach ($puestos_party as $puesto) { ?>
-                        <?php include '../includes/tarjeta_puesto.php'; ?>
-                    <?php } ?>
-                </div>
-            </section>
-        <?php } ?>
-
-        <?php if (!empty($parejas)) { ?>
-            <section class="grupo-formato">
-                <h3 class="titulo-formato">Zona Dúo <span class="capacidad-bloque">— <?php echo count($modulos_duo); ?> módulos de 2 puestos (<?php echo $total_duo['libres']; ?>/<?php echo $total_duo['puestos']; ?> libres)</span></h3>
-                <div class="lista-duo">
-                    <!-- Una caja por módulo dúo: arriba su nombre y libres, debajo sus dos puestos -->
-                    <?php foreach ($modulos_duo as $modulo_duo) { ?>
-                        <div class="caja-pareja">
-                            <p class="titulo-modulo">
-                                Módulo Dúo <?php echo $modulo_duo['numero']; ?>
-                                (Cap. <?php echo $modulo_duo['resumen']['puestos']; ?> puestos)
-                                — <?php echo $modulo_duo['resumen']['libres']; ?>/<?php echo $modulo_duo['resumen']['puestos']; ?> libres
-                            </p>
-                            <?php foreach ($modulo_duo['puestos'] as $puesto) { ?>
-                                <?php include '../includes/tarjeta_puesto.php'; ?>
-                            <?php } ?>
-                        </div>
-                    <?php } ?>
-                </div>
-            </section>
-        <?php } ?>
-
-        <?php if (!empty($puestos_solo)) { ?>
-            <section class="grupo-formato">
-                <h3 class="titulo-formato">Zona Solo <span class="capacidad-bloque">— Capacidad: <?php echo $total_solo['puestos']; ?> puestos (<?php echo $total_solo['libres']; ?>/<?php echo $total_solo['puestos']; ?> libres)</span></h3>
-                <div class="lista-solo">
-                    <?php foreach ($puestos_solo as $puesto) { ?>
-                        <?php include '../includes/tarjeta_puesto.php'; ?>
-                    <?php } ?>
-                </div>
-            </section>
+        <?php foreach ($secciones as $tipo_modulo => $modulos_seccion) { ?>
+            <?php if (!empty($modulos_seccion)) { ?>
+                <section class="grupo-formato">
+                    <h3 class="titulo-formato"><?php echo $titulos_seccion[$tipo_modulo]; ?></h3>
+                    <div class="lista-modulos">
+                        <!-- Una caja por módulo: arriba su nombre, capacidad y libres; dentro sus puestos -->
+                        <?php foreach ($modulos_seccion as $modulo) { ?>
+                            <div class="caja-modulo">
+                                <p class="titulo-modulo">
+                                    <?php echo escapar($modulo['nombre']); ?>
+                                    (<?php echo count($modulo['puestos']); ?>/<?php echo $modulo['capacidad']; ?> puestos)
+                                    — <?php echo $modulo['resumen']['libres']; ?> libres
+                                </p>
+                                <?php if (empty($modulo['puestos'])) { ?>
+                                    <p class="mensaje-vacio">Sin puestos asignados</p>
+                                <?php } ?>
+                                <?php foreach ($modulo['puestos'] as $puesto) { ?>
+                                    <?php include '../includes/tarjeta_puesto.php'; ?>
+                                <?php } ?>
+                            </div>
+                        <?php } ?>
+                    </div>
+                </section>
+            <?php } ?>
         <?php } ?>
     </main>
 
