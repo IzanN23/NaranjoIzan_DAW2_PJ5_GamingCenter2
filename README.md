@@ -1,129 +1,226 @@
-# Hidden Arena
+# Hidden Arena · PJ2 Ampliem Gaming Center
 
-Hidden Arena es nuestro gaming center y esta es la app que usan los trabajadores para controlarlo. No hay reservas ni nada de eso: la idea es tener una **foto en tiempo real del local**, saber qué puestos están libres, cuáles están ocupados y quién los ha ocupado, y poder mirar después todo lo que ha pasado en el histórico.
+Hidden Arena es la aplicación que usa el personal de nuestro gaming center. En la primera versión (PJ5) era solo una **foto en tiempo real del local**: qué puestos están libres, cuáles ocupados y quién los ocupó. En esta ampliación (PJ2) le hemos añadido todo lo que necesita un local de verdad:
 
-La hemos hecho con PHP (procedural y con PDO), MySQL, HTML, CSS y JavaScript, más SweetAlert2 para los avisos y Font Awesome para los iconos. Estas dos últimas se cargan desde internet, así que para verlas bien hace falta conexión.
+- **Personal con roles** (administrador, gerente, gamemaster y mantenimiento), que el admin crea, edita y **elimina**.
+- **Gestión de salas** (con su imagen), **módulos** y **puestos**.
+- **Inventario real**: los puestos no aparecen de la nada; se dan de alta en el almacén y desde ahí se meten en los módulos.
+- **Mantenimiento**: si un puesto se avería, se retira de producción y, cuando está reparado, vuelve a cualquier módulo.
+- **Reservas anticipadas** con comprobación de que no se solapan. Mientras dura una reserva, el puesto aparece como **ocupado**.
+- **Histórico ampliado**: ocupaciones por un lado y, por otro, todas las reservas, averías, movimientos de puestos y cambios.
 
----
-
-## El equipo
-
-| Quién | Rol | Qué ha hecho |
-|---|---|---|
-| **Izan Naranjo** | Coordinador | Consultas de las salas, validación con JavaScript y los SweetAlert. |
-| **Dani Mayorov** | Impulsor | Crear el repositorio, el login, el panel de salas, el CSS, la consulta del histórico con filtros, la validación en PHP de ocupar y liberar y la revisión de la entrega. |
-| **Enric Venanci** | Finalizador | La base de datos y la conexión, las consultas de los módulos, el panel del histórico, la liberación de puestos y la validación en PHP de los filtros. |
-| **Jun Hao Xiang** | Support | El logout y la protección de las páginas, la ocupación de puestos y la validación en PHP del login. |
-
-Entre todos hemos hecho las reuniones, el mockup en Figma, las pruebas, los comentarios del código y este README.
+Está hecha con PHP procedural y PDO, MySQL, HTML, CSS y JavaScript, más SweetAlert2 para los avisos y Font Awesome para los iconos. Estas dos librerías se cargan desde internet, así que para verlas bien hace falta conexión.
 
 ---
 
 ## Cómo ponerlo en marcha
 
-1. Copiamos la carpeta del proyecto dentro de `www` de Wamp (por ejemplo `C:\wamp64\www\PJ5_F5_GamingCenter_`).
-2. Arrancamos Wamp y, en phpMyAdmin, importamos [`sql/db_pj5_gamingCenter.sql`](sql/db_pj5_gamingCenter.sql). El script borra la base de datos `db_pj5_gamingcenter` si ya existe y la vuelve a crear con todas las tablas y los datos de prueba.
-3. Miramos que [`bd/conexion.php`](bd/conexion.php) coincida con nuestro MySQL. Viene con `localhost`, usuario `root` y sin contraseña, que es lo normal en Wamp.
-4. Abrimos `http://localhost/PJ5_F5_GamingCenter_/` (o el nombre que tenga la carpeta). El `index.php` nos manda directamente al login.
+1. Copiamos la carpeta del proyecto dentro de `www` de Wamp.
+2. Arrancamos Wamp y, en phpMyAdmin, importamos [`sql/db_pj2_ampliem_GamingCenter.sql`](sql/db_pj2_ampliem_GamingCenter.sql). El script borra la base de datos `db_pj2_ampliem_gamingcenter` si ya existe y la vuelve a crear con todas las tablas y los datos de prueba.
+3. Comprobamos que [`bd/conexion.php`](bd/conexion.php) coincide con nuestro MySQL (por defecto `localhost`, usuario `root` y sin contraseña).
+4. Abrimos `http://localhost/<carpeta-del-proyecto>/`. El `index.php` nos manda al login.
+
+> Las reservas de prueba se crean con `CURDATE()` y `NOW()`, así que **el día que importes el script** ya habrá puestos con una reserva en curso (salen como ocupados) y otros reservados para más tarde. Si lo pruebas otro día, vuelve a importar el script.
 
 ---
 
-## Usuarios para entrar
-
-| Usuario | Rol | Qué puede hacer |
-|---|---|---|
-| `admin` | admin | Cierre de local y gestión de las cuentas de gamemaster. No ocupa ni libera puestos. |
-| `izan`, `hao`, `enric`, `dani` | gamemaster | Ocupar y liberar puestos, gestionar los puestos de las salas y consultar todo. |
+## Roles y usuarios de prueba
 
 **La contraseña de todos es `1234`.**
 
-El admin puede crear nuevas cuentas desde **Gamemasters**, en el panel. El formulario comprueba los datos en JavaScript y PHP, rechaza usuarios repetidos y guarda la contraseña usando `password_hash()`. También permite filtrar por nombre y apellido real a la vez y ordenar por apellido.
+| Usuario | Rol | Qué puede hacer |
+|---|---|---|
+| `admin` | Administrador | Todo lo de gestión: usuarios, salas, módulos e inventario. También hace reservas y el cierre de local. No ocupa ni libera puestos. |
+| `laura`, `nerea` | Gerente | Reservas (puede cancelar las de cualquiera), cierre de local y consultar el histórico. |
+| `izan`, `hao`, `enric`, `dani`, `paula` | Gamemaster | Ocupar y liberar puestos (uno a uno o toda la sala), hacer reservas y cancelar las suyas. |
+| `marc`, `sergio` | Mantenimiento | Inventario: meter y retirar puestos de los módulos, marcar averías y reparaciones. |
 
-Las contraseñas no se guardan en claro. Para sacar el hash de las cuentas de prueba hicimos un `hash.php` de un solo uso con:
+El rol se mira **en la base de datos en cada página** (en `includes/proteger.php`), no solo en la sesión. Si el admin cambia el rol de alguien o lo elimina, se nota en su siguiente clic. Esconder un botón no basta: todos los procesos vuelven a comprobar el rol con `permitirRoles()`.
 
-```php
-<?php echo password_hash('1234', PASSWORD_DEFAULT); ?>
+---
+
+## Modelo de datos
+
+```
+salas 1──N modulos 1──N puestos (id_modulo NULL = en el almacén)
+                         │
+                         ├──N ocupaciones ──N:1 usuarios
+                         └──N reservas    ──N:1 usuarios
+historial ──N:1 usuarios
 ```
 
-Copiamos el resultado en los `INSERT` del SQL y luego borramos el archivo. Al hacer login, `password_verify()` compara lo que escribe el usuario con ese hash.
+| Tabla | Para qué |
+|---|---|
+| `usuarios` | El personal. `rol` es `admin`, `gerente`, `gamemaster` o `mantenimiento`. |
+| `salas` | Nombre, tipo (`pc`, `consola`, `vip`) e `imagen` (solo el nombre del fichero, que está en `img/salas/`). |
+| `modulos` | Grupo de puestos dentro de una sala (Squad, Dúo, Party o Solo) con su `capacidad` máxima. |
+| `puestos` | **El inventario.** Cada fila es un puesto físico. `id_modulo` NULL quiere decir que está en el almacén. `estado` (`lliure`/`ocupat`) dice si alguien está jugando y `operativo` (`operatiu`/`averiat`) si funciona. |
+| `ocupaciones` | Quién ocupó un puesto y cuándo. Si `fecha_fin` es NULL, sigue jugando. |
+| `reservas` | Puesto, cliente, día, hora de inicio y de fin, y estado (`activa` o `cancelada`). |
+| `historial` | Todo lo que no es una ocupación: reservas, cancelaciones, averías, reparaciones, movimientos de puestos y cambios en usuarios, salas y módulos. La descripción se guarda en texto, así se sigue leyendo aunque luego se borre el puesto o la sala. |
+
+**Por qué separamos `modulos` y `puestos`:** en el PJ5 cada fila de `modulos` era un puesto. Para tener inventario hacía falta distinguir el grupo (el módulo, que está en una sala) de la máquina (el puesto, que puede moverse entre módulos o estar en el almacén).
+
+### Datos de prueba
+
+- **10 usuarios** de los 4 roles.
+- **9 salas**, cada una con su imagen.
+- **34 módulos**. Dos tienen hueco libre para poder probar a añadir puestos: el *Dúo B* de la Sala 2 (su PC-18 se averió) y la *Zona Solo* de la Sala 4 (capacidad 3 con 2 puestos).
+- **98 puestos**: 90 en producción, 5 de repuesto en el almacén (PC-41, PC-42, MND-13, VR-07 y VIP-23) y 3 averiados (PC-18, VR-06 y SIM-13).
+- **41 ocupaciones**: 36 terminadas y 5 en curso.
+- **14 reservas**: pasadas, en curso ahora, para más tarde hoy, para los próximos días y alguna cancelada.
+- **16 eventos** en el historial de actividad.
 
 ---
 
-## Datos de prueba
+## Cómo funciona cada parte (y cómo probarla)
 
-Al importar el SQL tenemos:
+### 1. Usuarios (admin) · `vistas/usuarios.php`
 
-- **9 salas**: 4 de PC Standard, 3 de consolas y simuladores (una de ellas de VR) y 2 VIP.
-- **92 puestos**: 40 en las salas de PC, 30 en las de consolas y 22 en las VIP. Por tipo de módulo: 30 de Squad, 36 de Dúo, 12 de Party y 14 de Solo.
-- **35 ocupaciones** repartidas entre los cuatro gamemasters: **30 terminadas** (del 9 al 12 de noviembre) y **5 en curso**, con sus puestos marcados como ocupados para que se vea la app funcionando nada más entrar.
+CRUD completo. El mismo formulario sirve para crear y para editar (`usuarios.php?editar=5` lo rellena con los datos del usuario).
+
+- **Los usuarios se eliminan, no se deshabilitan.** Como `ocupaciones`, `reservas` e `historial` tienen una clave foránea a `usuarios`, al borrar hacemos lo de los apuntes: **primero los hijos, después el padre**, todo en una transacción. A los hijos no los borramos: les ponemos `id_usuario = NULL` para no perder el historial, que sale como *"Usuario eliminado"*.
+- No se puede eliminar a alguien que tiene puestos ocupados ahora mismo, ni el admin se puede borrar a sí mismo o quitarse el rol de admin.
+- Al editar, si la contraseña se deja vacía, se queda la que tenía.
+
+**Probar:** entra como `admin`, crea un usuario, edítalo (sale un SweetAlert antes de guardar) y elimina a `paula`. Después, en el histórico, sus registros siguen ahí. Prueba también a eliminar a `izan`: no te deja porque tiene un puesto ocupado.
+
+### 2. Salas con imagen (admin) · `vistas/gestion_salas.php`
+
+La imagen se sube como en los apuntes: formulario con `enctype="multipart/form-data"` y `MAX_FILE_SIZE`, y en el proceso:
+
+1. Se mira el código de error de `$_FILES`.
+2. Se comprueba el tamaño (2 MB) también en el servidor.
+3. Se comprueba la extensión con `pathinfo()` (solo `jpg`, `jpeg`, `png` y `webp`).
+4. Se comprueba con `getimagesize()` que **de verdad** es una imagen, porque `['type']` lo manda el navegador y se puede falsificar.
+5. Se le pone un nombre nuevo con `uniqid()` y se mueve con `move_uploaded_file()` a `img/salas/`.
+
+Al cambiar la imagen, la vieja se borra del disco si ninguna otra sala la usa. Una sala solo se puede eliminar si no tiene módulos.
+
+**Probar:** edita la Sala 1 y cámbiale la imagen; se ve en el panel y en la cabecera de la sala. Intenta subir un `.php` o un `.txt` renombrado a `.png`: lo rechaza.
+
+### 3. Módulos (admin) · `vistas/gestion_modulos.php`
+
+Crear, editar y eliminar módulos. El listado usa `GROUP_CONCAT` para enseñar los códigos de los puestos de cada módulo y un `HAVING` para el filtro *"con hueco libre"*.
+
+- La capacidad no puede bajar por debajo de los puestos que ya tiene.
+- Al eliminar un módulo, **sus puestos vuelven al almacén** (no desaparecen del inventario). No se deja si tiene puestos ocupados o reservas pendientes.
+
+### 4. Inventario y mantenimiento (admin y mantenimiento) · `vistas/inventario.php`
+
+| Acción | Quién | Qué hace |
+|---|---|---|
+| Dar de alta | admin | Crea un puesto nuevo. **Siempre entra en el almacén.** |
+| Añadir a módulo | admin, mantenimiento | Mete un puesto del almacén en un módulo con hueco. |
+| Retirar | admin, mantenimiento | Devuelve el puesto al almacén (si está libre y sin reservas pendientes). |
+| Avería | admin, mantenimiento | Lo retira **de producción**: sale de su módulo, queda `averiat` y se cancelan sus reservas pendientes. El motivo se pide en un SweetAlert. |
+| Marcar reparado | admin, mantenimiento | Vuelve a estar operativo en el almacén, listo para **cualquier** módulo. |
+| Editar / Eliminar | admin | Solo puestos del almacén. Eliminar solo si nunca se ha usado (para no perder historial). |
+
+**La regla del inventario** está en `procs/puestos_proc.php`: solo se puede añadir a un módulo un puesto que **existe, está en el almacén y funciona**, y solo si el módulo tiene hueco. El `UPDATE` repite esas condiciones en el `WHERE` y miramos `rowCount()`, y la fila del módulo se bloquea con `SELECT ... FOR UPDATE` dentro de la transacción para que dos personas no llenen a la vez el último hueco.
+
+**Probar (como `marc`):** marca el PC-02 como averiado. Ya no sale en la Sala 1 y en el histórico aparece la avería con el motivo. Después marca el PC-18 como reparado y añádelo al *Dúo B* de la Sala 2. Intenta añadir un puesto averiado o meter algo en un módulo lleno: no te deja.
+
+### 5. Reservas (gamemaster, gerente y admin) · `vistas/reservas.php`
+
+Se reserva **un puesto** para **un día y una franja horaria**. Antes de guardar, el servidor comprueba que sea **viable**:
+
+1. Los datos son correctos: fecha real (`checkdate`), fin después del inicio, dentro del horario del local (09:00 a 23:00) y no en el pasado.
+2. El puesto existe, está en un módulo y está operativo.
+3. **No se solapa con otra reserva activa del mismo puesto ese día.** Dos franjas se pisan si una empieza antes de que acabe la otra y acaba después de que empiece:
+   ```sql
+   hora_inicio < :fin_nueva AND hora_fin > :inicio_nueva
+   ```
+4. Si es para hoy y el puesto está ocupado ahora mismo, no deja reservarlo para la próxima hora.
+
+Todo va en una transacción con el puesto bloqueado (`FOR UPDATE`), así dos reservas a la vez del mismo puesto no se pueden colar las dos.
+
+Cancelar es un `UPDATE` del estado (la reserva no se borra). Un gamemaster solo cancela las suyas; el gerente y el admin, cualquiera.
+
+**Probar (como `izan`):** reserva MND-09 mañana de 20:00 a 22:00. Te dice que no es viable porque choca con la *Liga de simulación* (18:00 a 21:00). De 21:00 a 22:00 sí te deja.
+
+### 6. Reserva = ocupación · `includes/funciones.php`
+
+En la sala, cada puesto tiene uno de estos estados:
+
+| Estado | Cuándo |
+|---|---|
+| **Libre** (verde) | Nadie juega y no tiene reservas hoy. |
+| **Reservado** (amarillo) | Libre ahora, pero tiene una reserva **más tarde hoy**. Se puede ocupar, pero el SweetAlert avisa de la hora. |
+| **Ocupado** (rojo) | Un gamemaster lo ha ocupado **o hay una reserva en su franja horaria ahora mismo**. |
+| **Averiado** (gris) | Fuera de producción. |
+
+Lo calcula `estadoPuesto()` con dos subconsultas (`SQL_COLUMNAS_RESERVA`) que miran las reservas de hoy de cada puesto. Durante una reserva no hay que hacer nada a mano: en cuanto empieza su franja, el puesto sale ocupado (en la sala, en el panel y en *Ocupados*), y cuando acaba vuelve a salir libre. "Ocupar todos los puestos libres" se salta los que tienen reservas hoy.
+
+**Probar:** al importar el script, PC-08 (Sala 1) y VR-01 (Sala 6) salen **ocupados por una reserva** y VIP-12 y VIP-13 (Sala 9) salen **reservados**. Si intentas ocupar el PC-08, te dice que está ocupado por la reserva de Marta López. En *Ocupados* puedes filtrar por "Reserva en curso".
+
+### 7. Filtros sumativos y SweetAlert
+
+Todos los listados (usuarios, salas, módulos, inventario, reservas, ocupados e histórico) tienen varios filtros que se **suman**. Empezamos con `WHERE 1=1`, cada filtro rellenado añade un `AND ... = ?` y su valor va al array `$datos` en el mismo orden. Así se pueden combinar todos sin escribir una consulta para cada combinación, y siempre con consultas preparadas.
+
+Todas las modificaciones (editar), eliminaciones, cancelaciones, retiradas, averías y el cierre de local pasan por un **SweetAlert de confirmación**. Los formularios llevan `data-confirmacion`, `data-titulo` y `data-texto`, y `script.js` los valida primero y, si todo está bien, pide la confirmación. El resultado (éxito o error) lo deja el proceso en `$_SESSION` y se enseña también en un SweetAlert.
+
+### 8. Histórico · `vistas/historico.php`
+
+Dos pestañas:
+
+- **Ocupaciones**: como antes, con filtros por sala, gamemaster, tipo de módulo, puesto y día.
+- **Reservas, averías y cambios**: la tabla `historial`, con filtros por tipo de evento, usuario, día y búsqueda de texto (puesto, sala, cliente...). Arriba sale un resumen con cuántos eventos hay de cada tipo.
+
+Cada proceso que cambia algo llama a `registrarHistorial()` **dentro de la misma transacción**, así nunca queda un cambio sin su registro ni un registro sin su cambio.
 
 ---
 
-## Cómo funciona la ocupación
+## Seguridad
 
-Cada fila de la tabla `modulos` es **un puesto para un jugador** (un PC, un mando, unas gafas de VR, un simulador...). Los puestos están agrupados por tipo de módulo:
-
-- **Squad**: 5 PCs juntos.
-- **Dúo**: parejas de puestos (en la sala salen en cajas de 2).
-- **Party**: los mandos de los sofás de las salas de consolas.
-- **Solo**: puestos sueltos.
-
-El gamemaster puede ocupar **puesto a puesto** o usar las acciones de sala para ocupar todos los puestos libres de una vez. También puede liberar de una vez sus puestos de esa sala; los que pertenecen a otros gamemasters no se modifican. Cada puesto cambia junto con su registro de `ocupaciones` en una transacción.
-
-Al ocupar se guarda en `ocupaciones` quién lo ha hecho y la hora de inicio. Al liberar se pone la hora de fin. Mientras `fecha_fin` está vacía, el puesto sigue ocupado. **Solo puede liberar un puesto el gamemaster que lo ocupó.**
-
-Desde la gestión de la sala, un gamemaster también puede cambiar el nombre de un puesto, añadir uno nuevo o eliminar uno libre que todavía no tenga historial.
-
----
-
-## Las pantallas
-
-- **Login**: con el vídeo de fondo. Si falta algún campo, avisa antes de enviar.
-- **Panel**: para ver de un vistazo cómo está todo. Hay una tarjeta por zona (PC Standard, Consolas y Simuladores, VIP) con los puestos libres y ocupados y la lista de sus salas, y otra tarjeta para el histórico.
-- **Sala**: aquí se trabaja. Salen los puestos de la sala agrupados por Squad/Party, Dúo y Solo, con la capacidad y los libres de cada bloque. Al pulsar un puesto sale un SweetAlert para confirmar si lo ocupas o lo liberas, y en los ocupados pone quién lo tiene. Con el desplegable se cambia de sala, y "Historial de Sala" abre el histórico ya filtrado por esa sala.
-- **Gamemasters**: el admin consulta y filtra las cuentas por nombre y apellido real, ordena por apellido y crea nuevas cuentas. Los nombres de usuario duplicados no se permiten.
-- **Ocupados**: el control global de todo el local. Muestra todos los puestos ocupados, con filtros por sala y por gamemaster (se aplican solos al cambiar el desplegable). Desde aquí también se puede liberar. El admin tiene además el botón de **Cierre de Local**, que, después de confirmarlo, cierra todas las ocupaciones abiertas y deja todos los puestos libres.
-- **Histórico**: para analizar. Arriba hay un resumen con el total de ocupaciones de cada sala, y debajo la tabla con todas las ocupaciones (sala, módulo, puesto, gamemaster, inicio y fin). Se puede filtrar por sala, gamemaster, tipo de módulo, puesto y día.
-
-Todo se adapta a móvil y tablet con `css/responsive.css`. En el ordenador, las salas están pensadas para caber en la pantalla sin scroll.
-
----
-
-## Seguridad 
-
-- **Consultas preparadas con PDO**: los datos nunca se pegan dentro del SQL. Van aparte con `?`, así nadie puede colarnos una inyección SQL.
-- **`htmlspecialchars`**: lo que escribe el usuario se limpia antes de pintarlo, para que no puedan meternos código en la página (XSS).
-- **Contraseñas con `password_hash` y `password_verify`**: en la BD solo hay hashes. Si falla el usuario o la contraseña, el mensaje es el mismo para no dar pistas.
-- **`session_regenerate_id(true)`**: al entrar se crea un id de sesión nuevo, así que si alguien tenía el de antes ya no le sirve.
-- **Páginas protegidas**: el panel, las salas, ocupados, el histórico y los procesos de ocupar, liberar y cerrar el local comprueban que haya sesión. Si no la hay, te mandan al login.
-- **Validación en JS y en PHP**: el JavaScript avisa al momento, pero como se puede saltar, el PHP lo vuelve a comprobar todo (campos vacíos, usuario solo con letras y números, que el puesto exista...).
-- **Creación de cuentas**: el nombre de usuario es único, la contraseña se hashea y las acciones de modificación usan formularios POST con token de sesión.
-- **Dos gamemasters a la vez**: al ocupar hacemos `UPDATE ... WHERE estado = 'lliure'` y miramos con `rowCount()` si se ha cambiado la fila. Si dos pulsan el mismo puesto a la vez, solo le funciona al primero, y al segundo le sale un aviso. Ocupar (o liberar) cambia dos tablas, así que va dentro de una transacción: o se hacen los dos cambios o ninguno.
-- **Permisos**: el rol se mira en la base de datos, no solo en la sesión. El admin gestiona cuentas y puede cerrar el local, pero no ocupar ni liberar puestos. Un gamemaster solo puede liberar sus propias ocupaciones, también en las acciones en bloque.
+- **Consultas preparadas con PDO** en todo lo que lleva datos del usuario. Lo único que se concatena al SQL son trozos fijos escritos por nosotros (como `SQL_COLUMNAS_RESERVA` o los `AND` de los filtros), nunca valores.
+- **XSS:** todo lo que se pinta pasa por `escapar()` (`htmlspecialchars`).
+- **Contraseñas** con `password_hash()` y `password_verify()`. El mensaje de error del login es el mismo si falla el usuario o la contraseña.
+- **Sesiones:** `session_regenerate_id(true)` al entrar, cabeceras *no-cache* en páginas privadas y en el logout, y si el usuario ya no existe en la BD se cierra su sesión.
+- **Permisos por rol en el servidor** en cada vista y cada proceso (`permitirRoles()`).
+- **Formularios POST con token:** todas las acciones que cambian datos van por POST y llevan un token de sesión que se comprueba con `hash_equals()`.
+- **Validación doble:** JavaScript avisa al momento, pero PHP lo vuelve a comprobar todo.
+- **Subida de imágenes:** extensión en lista blanca, `getimagesize()`, tamaño máximo, nombre nuevo con `uniqid()` y nunca un `.php`.
+- **Transacciones** en todo lo que toca más de una tabla, y `UPDATE ... WHERE estado = 'lliure'` + `rowCount()` o `FOR UPDATE` para cuando dos personas pulsan a la vez.
 
 ---
 
 ## Estructura de carpetas
 
 ```
-PJ5_F5_GamingCenter_/
-├── index.php               → nos manda al login
-├── bd/conexion.php         → la conexión PDO
-├── sql/                    → db_pj5_gamingCenter.sql (tablas y datos de prueba)
+├── index.php                 → nos manda al login
+├── bd/conexion.php           → la conexión PDO
+├── sql/
+│   ├── db_pj2_ampliem_GamingCenter.sql   → script de esta ampliación (el que hay que importar)
+│   └── db_pj5_gamingCenter.sql           → script de la versión anterior
 ├── includes/
-│   ├── funciones.php       → funciones sencillas (limpiar datos, imagen de cada puesto, contar libres...)
-│   └── tarjeta_puesto.php  → el HTML de la tarjeta de un puesto (lo usan sala y ocupados)
-├── vistas/                 → login, dashboard, sala, ocupados, histórico y gamemasters
-├── procs/                  → login/logout, ocupación, gestión de sala y cuentas
-├── js/script.js            → validaciones, filtros y confirmaciones SweetAlert
-├── css/                    → styles.css (escritorio) y responsive.css (móvil y tablet)
-├── img/                    → imágenes de los puestos, logos y el vídeo de fondo
-└── documentacion/          → Gantt, plantilla de daily meeting y mockup de Figma
+│   ├── proteger.php          → sesión, usuario y rol desde la BD, token y permitirRoles()
+│   ├── funciones.php         → funciones y constantes (estado del puesto, imágenes, historial...)
+│   ├── avisos.php            → mensajes de éxito/error para los SweetAlert
+│   └── tarjeta_puesto.php    → el HTML de la tarjeta de un puesto
+├── vistas/
+│   ├── login.php, dashboard.php, sala.php, ocupados.php, historico.php
+│   ├── reservas.php          → reservas anticipadas
+│   ├── inventario.php        → inventario y mantenimiento
+│   ├── gestion_salas.php, gestion_modulos.php, usuarios.php   → CRUD del admin
+├── procs/
+│   ├── login_proc.php, logout.php
+│   ├── cambiar_estado_proc.php, gestionar_sala_proc.php, cierre_local_proc.php
+│   ├── reservas_proc.php, puestos_proc.php
+│   └── salas_proc.php, modulos_proc.php, usuarios_proc.php
+├── js/script.js              → validaciones, filtros y confirmaciones SweetAlert
+├── css/                      → styles.css (escritorio) y responsive.css (tablet y móvil)
+├── img/                      → imágenes de los puestos, logos, vídeo y img/salas/ (imágenes de las salas)
+└── documentacion/            → Gantt, plantilla de daily meeting y mockup de Figma
 ```
 
-Las **vistas** solo leen de la base de datos y pintan la página. Los **procesos** son los que cambian datos y, al acabar, nos devuelven a la vista con un `header('Location: ...')`.
+Las **vistas** solo leen de la base de datos y pintan la página. Los **procesos** son los que cambian datos y, al acabar, nos devuelven a la vista con `header('Location: ...')` y `exit()`.
 
 ---
+
+## Proyecto base (PJ5) y equipo
+
+La versión anterior la hicimos en grupo: **Izan Naranjo** (coordinador), **Dani Mayorov** (impulsor), **Enric Venanci** (finalizador) y **Jun Hao Xiang** (support). Esta ampliación (PJ2) parte de esa base.
 
 ## Documentación
 
