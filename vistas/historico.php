@@ -167,10 +167,11 @@ try {
     <link rel="stylesheet" href="../css/styles.css">
     <link rel="stylesheet" href="../css/responsive.css">
 </head>
-<body class="pagina-historico">
+<!-- pagina-gestion + seccion-historico: estilo neón de las pantallas de gestión, en azul (styles.css) -->
+<body class="pagina-historico pagina-gestion seccion-historico">
     <header class="cabecera">
         <a href="dashboard.php" class="boton-volver">&lt; Volver al panel</a>
-        <h1 class="cabecera-titulo">Histórico</h1>
+        <h1 class="cabecera-titulo"><i class="fa-solid fa-clock-rotate-left"></i>Histórico</h1>
         <div class="cabecera-acciones">
             <div class="usuario-activo"><i class="fa-solid fa-user"></i> <?php echo escapar($usuario_activo['nom_real']); ?> (<?php echo NOMBRES_ROL[$mi_rol]; ?>)</div>
             <a href="ocupados.php" class="boton-cabecera">Ver Ocupados</a>

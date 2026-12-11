@@ -72,10 +72,11 @@ try {
     <link rel="stylesheet" href="../css/styles.css">
     <link rel="stylesheet" href="../css/responsive.css">
 </head>
-<body class="pagina-historico">
+<!-- pagina-gestion + seccion-salas: estilo neón de las pantallas de gestión, en azul (styles.css) -->
+<body class="pagina-historico pagina-gestion seccion-salas">
     <header class="cabecera">
         <a href="dashboard.php" class="boton-volver">&lt; Volver al panel</a>
-        <h1 class="cabecera-titulo">Gestión de salas</h1>
+        <h1 class="cabecera-titulo"><i class="fa-solid fa-door-open"></i>Gestión de salas</h1>
         <div class="cabecera-acciones">
             <a href="gestion_modulos.php" class="boton-cabecera">Módulos</a>
             <div class="usuario-activo"><i class="fa-solid fa-user"></i> <?php echo escapar($usuario_activo['nom_real']); ?> (<?php echo NOMBRES_ROL[$mi_rol]; ?>)</div>
@@ -161,39 +162,31 @@ try {
             <?php if (empty($salas)) { ?>
                 <p class="mensaje-vacio">No hay salas que coincidan con los filtros.</p>
             <?php } else { ?>
-                <div class="tabla-historico-contenedor">
-                    <table class="tabla-historico">
-                        <thead>
-                            <tr>
-                                <th>Imagen</th>
-                                <th>Nombre</th>
-                                <th>Tipo</th>
-                                <th>Módulos</th>
-                                <th>Puestos</th>
-                                <th>Acciones</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php foreach ($salas as $sala) { ?>
-                                <tr>
-                                    <td><img src="<?php echo escapar(imagenSala($sala['imagen'])); ?>" alt="" class="miniatura-tabla"></td>
-                                    <td><?php echo escapar($sala['nombre']); ?></td>
-                                    <td><?php echo NOMBRES_TIPO_SALA[$sala['tipo']]; ?></td>
-                                    <td><?php echo $sala['total_modulos']; ?></td>
-                                    <td><?php echo $sala['total_puestos']; ?></td>
-                                    <td class="celda-acciones">
-                                        <a href="gestion_salas.php?editar=<?php echo $sala['id_sala']; ?>" class="boton-accion-sala">Editar</a>
-                                        <form method="POST" action="../procs/salas_proc.php" data-confirmacion="eliminar" data-titulo="¿Eliminar <?php echo escapar($sala['nombre']); ?>?" data-texto="Solo se puede eliminar una sala sin módulos. Esta acción no se puede deshacer.">
-                                            <input type="hidden" name="token" value="<?php echo $_SESSION['token']; ?>">
-                                            <input type="hidden" name="id_sala" value="<?php echo $sala['id_sala']; ?>">
-                                            <input type="hidden" name="accion" value="eliminar">
-                                            <button type="submit" class="boton-accion-sala boton-liberar-sala" <?php if ($sala['total_modulos'] > 0) { echo 'disabled title="Primero elimina sus módulos"'; } ?>>Eliminar</button>
-                                        </form>
-                                    </td>
-                                </tr>
-                            <?php } ?>
-                        </tbody>
-                    </table>
+                <!-- Cada sala es una tarjeta con su imagen grande arriba. La clase tarjeta-pc,
+                     tarjeta-consola o tarjeta-vip (las mismas del panel) le da el color según el tipo -->
+                <div class="rejilla-salas">
+                    <?php foreach ($salas as $sala) { ?>
+                        <article class="tarjeta-sala tarjeta-<?php echo $sala['tipo']; ?>">
+                            <img src="<?php echo escapar(imagenSala($sala['imagen'])); ?>" alt="Imagen de <?php echo escapar($sala['nombre']); ?>" class="imagen-tarjeta-sala">
+                            <div class="cuerpo-tarjeta-sala">
+                                <span class="etiqueta-rol tipo-tarjeta-sala"><?php echo NOMBRES_TIPO_SALA[$sala['tipo']]; ?></span>
+                                <h3><?php echo escapar($sala['nombre']); ?></h3>
+                                <p class="datos-tarjeta-sala">
+                                    <span><i class="fa-solid fa-table-cells-large"></i><?php echo $sala['total_modulos']; ?> módulos</span>
+                                    <span><i class="fa-solid fa-desktop"></i><?php echo $sala['total_puestos']; ?> puestos</span>
+                                </p>
+                                <div class="grupo-acciones">
+                                    <a href="gestion_salas.php?editar=<?php echo $sala['id_sala']; ?>" class="boton-accion-sala"><i class="fa-solid fa-pen"></i>Editar</a>
+                                    <form method="POST" action="../procs/salas_proc.php" data-confirmacion="eliminar" data-titulo="¿Eliminar <?php echo escapar($sala['nombre']); ?>?" data-texto="Solo se puede eliminar una sala sin módulos. Esta acción no se puede deshacer.">
+                                        <input type="hidden" name="token" value="<?php echo $_SESSION['token']; ?>">
+                                        <input type="hidden" name="id_sala" value="<?php echo $sala['id_sala']; ?>">
+                                        <input type="hidden" name="accion" value="eliminar">
+                                        <button type="submit" class="boton-accion-sala boton-liberar-sala" <?php if ($sala['total_modulos'] > 0) { echo 'disabled title="Primero elimina sus módulos"'; } ?>><i class="fa-solid fa-trash"></i>Eliminar</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </article>
+                    <?php } ?>
                 </div>
             <?php } ?>
         </section>

@@ -507,3 +507,27 @@ function pedirConfirmacion(formulario) {
         }
     });
 }
+
+
+// ===================================================================
+// TABLAS EN PANTALLAS PEQUEÑAS: cada fila se ve como una tarjeta
+// En responsive.css, por debajo de 1024px, se esconde la fila de títulos (thead) y cada
+// celda enseña delante el título de su columna con content: attr(data-label).
+// Para no escribir data-label a mano en todas las vistas, aquí copiamos el texto de cada
+// <th> en las celdas de su misma columna (la celda 0 con el título 0, la 1 con el 1...).
+// ===================================================================
+const tablas = document.querySelectorAll(".tabla-historico");
+tablas.forEach(function (tabla) {
+    const titulos = tabla.querySelectorAll("thead th");
+    const filas = tabla.querySelectorAll("tbody tr");
+
+    filas.forEach(function (fila) {
+        const celdas = fila.querySelectorAll("td");
+        // forEach nos da también la posición de la celda dentro de la fila
+        celdas.forEach(function (celda, posicion) {
+            if (titulos[posicion] != null) {
+                celda.setAttribute("data-label", titulos[posicion].textContent.trim());
+            }
+        });
+    });
+});

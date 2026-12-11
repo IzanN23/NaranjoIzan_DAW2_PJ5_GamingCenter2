@@ -97,10 +97,11 @@ try {
     <link rel="stylesheet" href="../css/styles.css">
     <link rel="stylesheet" href="../css/responsive.css">
 </head>
-<body class="pagina-historico">
+<!-- pagina-gestion + seccion-modulos: estilo neón de las pantallas de gestión, en morado (styles.css) -->
+<body class="pagina-historico pagina-gestion seccion-modulos">
     <header class="cabecera">
         <a href="dashboard.php" class="boton-volver">&lt; Volver al panel</a>
-        <h1 class="cabecera-titulo">Gestión de módulos</h1>
+        <h1 class="cabecera-titulo"><i class="fa-solid fa-table-cells-large"></i>Gestión de módulos</h1>
         <div class="cabecera-acciones">
             <a href="gestion_salas.php" class="boton-cabecera">Salas</a>
             <a href="inventario.php" class="boton-cabecera">Inventario</a>
@@ -232,13 +233,15 @@ try {
                                     </td>
                                     <td><?php echo escapar($modulo['codigos'] ?? '—'); ?></td>
                                     <td class="celda-acciones">
-                                        <a href="gestion_modulos.php?editar=<?php echo $modulo['id_modulo']; ?>" class="boton-accion-sala">Editar</a>
+                                        <div class="grupo-acciones">
+                                        <a href="gestion_modulos.php?editar=<?php echo $modulo['id_modulo']; ?>" class="boton-accion-sala"><i class="fa-solid fa-pen"></i>Editar</a>
                                         <form method="POST" action="../procs/modulos_proc.php" data-confirmacion="eliminar" data-titulo="¿Eliminar el módulo <?php echo escapar($modulo['nombre']); ?>?" data-texto="Sus puestos volverán al almacén del inventario.">
                                             <input type="hidden" name="token" value="<?php echo $_SESSION['token']; ?>">
                                             <input type="hidden" name="id_modulo" value="<?php echo $modulo['id_modulo']; ?>">
                                             <input type="hidden" name="accion" value="eliminar">
-                                            <button type="submit" class="boton-accion-sala boton-liberar-sala">Eliminar</button>
+                                            <button type="submit" class="boton-accion-sala boton-liberar-sala"><i class="fa-solid fa-trash"></i>Eliminar</button>
                                         </form>
+                                        </div>
                                     </td>
                                 </tr>
                             <?php } ?>

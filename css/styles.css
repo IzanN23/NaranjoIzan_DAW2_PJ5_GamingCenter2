@@ -1506,3 +1506,345 @@ a.boton-accion-sala {
 .filtro .miniatura-tabla {
     height: 40px;
 }
+
+
+/* =====================================================================
+   PANTALLAS DE GESTIÓN CON EL MISMO ESTILO NEÓN QUE EL PANEL
+   Las pantallas nuevas (inventario, reservas, usuarios, salas, módulos e histórico)
+   eran cajas grises y parecían de otra web. Ahora llevan en el <body> la clase
+   "pagina-gestion" más una clase de sección (seccion-inventario, seccion-reservas...).
+   La sección solo define dos variables, --neon y --neon-suave, igual que hacen
+   .tarjeta-pc o .tarjeta-vip en el panel. Todas las reglas de abajo usan esas
+   variables, así que con cambiar un color cambia toda la pantalla.
+   ===================================================================== */
+
+/* Un color por sección (los mismos colores que ya usamos en el resto de la web) */
+.seccion-inventario {
+    --neon: var(--color-libre);
+    --neon-suave: rgba(0, 255, 136, 0.2);
+    --neon-fondo: rgba(0, 255, 136, 0.05);
+}
+
+.seccion-reservas {
+    --neon: var(--color-reservado);
+    --neon-suave: rgba(250, 204, 21, 0.2);
+    --neon-fondo: rgba(250, 204, 21, 0.05);
+}
+
+.seccion-usuarios {
+    --neon: var(--color-vip);
+    --neon-suave: rgba(245, 158, 11, 0.2);
+    --neon-fondo: rgba(245, 158, 11, 0.05);
+}
+
+.seccion-salas,
+.seccion-historico {
+    --neon: var(--color-pc);
+    --neon-suave: rgba(0, 210, 255, 0.2);
+    --neon-fondo: rgba(0, 210, 255, 0.05);
+}
+
+.seccion-modulos {
+    --neon: var(--color-consola);
+    --neon-suave: rgba(168, 85, 247, 0.2);
+    --neon-fondo: rgba(168, 85, 247, 0.05);
+}
+
+/* Fondo de cuadrícula, el mismo que el del login */
+.pagina-gestion {
+    background-image:
+        linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    background-size: 40px 40px;
+}
+
+/* Cabecera: línea de abajo del color de la sección y título brillante */
+.pagina-gestion .cabecera {
+    border-bottom: 2px solid var(--neon);
+    box-shadow: 0 0 20px var(--neon-suave);
+}
+
+.pagina-gestion .cabecera-titulo {
+    color: var(--neon);
+    text-shadow: 0 0 12px var(--neon);
+}
+
+.pagina-gestion .cabecera-titulo i {
+    margin-right: 8px;
+}
+
+/* Las cajas (formulario, filtros y listado) con borde y brillo como las tarjetas del panel */
+.pagina-gestion .panel-historico,
+.pagina-gestion .caja-filtros {
+    position: relative;
+    background-color: rgba(13, 17, 23, 0.85);
+    border: 1px solid var(--neon-suave);
+    box-shadow: 0 0 18px var(--neon-fondo), inset 0 0 30px var(--neon-fondo);
+}
+
+/* Esquinas marcadas, como en .tarjeta-zona del panel (una arriba a la izquierda
+   y otra abajo a la derecha). pointer-events: none para que no tapen ningún clic */
+.pagina-gestion .panel-historico::before,
+.pagina-gestion .panel-historico::after {
+    content: "";
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    border: 2px solid var(--neon);
+    pointer-events: none;
+}
+
+.pagina-gestion .panel-historico::before {
+    top: 6px;
+    left: 6px;
+    border-right: none;
+    border-bottom: none;
+}
+
+.pagina-gestion .panel-historico::after {
+    bottom: 6px;
+    right: 6px;
+    border-left: none;
+    border-top: none;
+}
+
+/* Título de cada caja con una rayita del color de la sección delante */
+.pagina-gestion .cabecera-historico-tabla h2 {
+    padding-left: 10px;
+    border-left: 3px solid var(--neon);
+}
+
+.pagina-gestion .tabla-historico th {
+    color: var(--neon);
+}
+
+.pagina-gestion .tabla-historico tbody tr:hover {
+    background-color: var(--neon-fondo);
+}
+
+/* Al escribir en un campo, el borde se ilumina del color de la sección */
+.pagina-gestion .filtro input:focus,
+.pagina-gestion .filtro select:focus {
+    outline: none;
+    border-color: var(--neon);
+    box-shadow: 0 0 0 3px var(--neon-suave);
+}
+
+/* Botón principal del color de la sección */
+.pagina-gestion .boton-filtrar {
+    background-color: var(--neon);
+    border-color: var(--neon);
+    transition: box-shadow 0.2s;
+}
+
+.pagina-gestion .boton-filtrar:hover {
+    box-shadow: 0 0 15px var(--neon);
+}
+
+.pagina-gestion .boton-limpiar:hover {
+    border-color: var(--texto-secundario);
+    color: var(--texto);
+}
+
+/* Contadores de arriba (en producción, averiados, gerentes...) */
+.pagina-gestion .resumen-sala {
+    background-color: rgba(13, 17, 23, 0.85);
+    border-color: var(--neon-suave);
+}
+
+.pagina-gestion .resumen-total {
+    color: var(--neon);
+    font-size: 1rem;
+}
+
+.pagina-gestion .pestana-activa {
+    color: var(--neon);
+    border-top: 2px solid var(--neon);
+}
+
+/* ===== BOTONES DE ACCIÓN EN UNA SOLA LÍNEA =====
+   Antes cada formulario de la columna "Acciones" bajaba de línea cuando no cabía y las filas
+   quedaban muy altas. Ahora van dentro de un div con display: flex, uno al lado del otro. */
+
+.grupo-acciones {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.grupo-acciones form,
+.grupo-acciones > a {
+    margin: 0;
+}
+
+.celda-acciones {
+    min-width: 0;
+}
+
+/* nowrap: el icono y el texto del botón siempre en la misma línea */
+.grupo-acciones .boton-accion-sala {
+    white-space: nowrap;
+}
+
+.boton-accion-sala i {
+    margin-right: 4px;
+}
+
+.formulario-asignar select {
+    max-width: 190px;
+}
+
+/* ===== USUARIOS: CÍRCULO CON LAS INICIALES =====
+   Reutiliza las clases rol-admin, rol-gerente... para el color del borde y de la letra */
+
+.celda-usuario {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.avatar {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+    border: 2px solid var(--borde);
+    border-radius: 50%;
+    font-size: 0.8rem;
+    font-weight: bold;
+    background-color: var(--bg-input);
+}
+
+/* ===== RESERVAS: ESTADO EN ETIQUETA DE COLOR Y RESERVAS DE HOY ===== */
+
+.reserva-pendiente {
+    border-color: var(--color-reservado);
+    color: var(--color-reservado);
+}
+
+.reserva-en-curso {
+    border-color: var(--color-ocupado);
+    color: var(--color-ocupado);
+    background-color: rgba(255, 70, 85, 0.1);
+}
+
+.reserva-finalizada,
+.reserva-cancelada {
+    color: var(--texto-secundario);
+}
+
+.reserva-cancelada {
+    text-decoration: line-through;
+}
+
+/* Puntito que parpadea delante de "En curso": la animación cambia la opacidad de 1 a 0.2 y vuelve */
+.punto-directo {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 5px;
+    border-radius: 50%;
+    background-color: var(--color-ocupado);
+    animation: parpadeo 1.2s infinite;
+}
+
+@keyframes parpadeo {
+    0% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.2;
+    }
+    100% {
+        opacity: 1;
+    }
+}
+
+/* Las reservas de hoy llevan una raya amarilla a la izquierda y la etiqueta "Hoy" */
+.fila-hoy td:first-child {
+    box-shadow: inset 3px 0 0 var(--color-reservado);
+}
+
+.etiqueta-hoy {
+    margin-left: 6px;
+    padding: 1px 7px;
+    border-radius: 10px;
+    background-color: var(--color-reservado);
+    color: var(--bg-principal);
+    font-size: 0.7rem;
+    font-weight: bold;
+    text-transform: uppercase;
+}
+
+/* ===== SALAS: TARJETAS CON LA IMAGEN GRANDE =====
+   La imagen de la sala es uno de los requisitos, así que en vez de una miniatura en
+   una tabla, cada sala es una tarjeta con la foto arriba. La rejilla usa
+   repeat(auto-fill, minmax(260px, 1fr)): caben tantas columnas de 260px como quepan
+   y se reparten el espacio que sobra, así que se adapta sola al ancho de la pantalla. */
+
+.rejilla-salas {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 20px;
+    padding: 20px 24px 24px;
+}
+
+/* --neon lo ponen las clases tarjeta-pc, tarjeta-consola y tarjeta-vip del panel */
+.tarjeta-sala {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background-color: var(--bg-input);
+    border: 1px solid var(--neon-suave);
+    border-top: 3px solid var(--neon);
+    border-radius: var(--radio);
+    transition: transform 0.3s, box-shadow 0.3s;
+}
+
+.tarjeta-sala:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 0 20px var(--neon-suave);
+}
+
+.imagen-tarjeta-sala {
+    width: 100%;
+    height: 160px;
+    object-fit: cover;
+    transition: transform 0.3s;
+}
+
+.tarjeta-sala:hover .imagen-tarjeta-sala {
+    transform: scale(1.04);
+}
+
+.cuerpo-tarjeta-sala {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px 16px;
+}
+
+.cuerpo-tarjeta-sala h3 {
+    font-size: 1rem;
+    letter-spacing: 1px;
+}
+
+.tipo-tarjeta-sala {
+    align-self: flex-start;
+    border-color: var(--neon);
+    color: var(--neon);
+}
+
+.datos-tarjeta-sala {
+    display: flex;
+    gap: 16px;
+    color: var(--texto-secundario);
+    font-size: 0.85rem;
+}
+
+.datos-tarjeta-sala i {
+    margin-right: 4px;
+    color: var(--neon);
+}

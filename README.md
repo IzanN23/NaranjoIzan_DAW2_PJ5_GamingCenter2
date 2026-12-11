@@ -1,15 +1,70 @@
 # Hidden Arena · PJ2 Ampliem Gaming Center
 
-Hidden Arena es la aplicación que usa el personal de nuestro gaming center. En la primera versión (PJ5) era solo una **foto en tiempo real del local**: qué puestos están libres, cuáles ocupados y quién los ocupó. En esta ampliación (PJ2) le hemos añadido todo lo que necesita un local de verdad:
+Hidden Arena es la aplicación que usa el personal de un gaming center para controlar el local: qué puestos están libres, ocupados o reservados, quién los usa y todo lo que pasa en el día a día. Incluye:
 
 - **Personal con roles** (administrador, gerente, gamemaster y mantenimiento), que el admin crea, edita y **elimina**.
 - **Gestión de salas** (con su imagen), **módulos** y **puestos**.
 - **Inventario real**: los puestos no aparecen de la nada; se dan de alta en el almacén y desde ahí se meten en los módulos.
 - **Mantenimiento**: si un puesto se avería, se retira de producción y, cuando está reparado, vuelve a cualquier módulo.
 - **Reservas anticipadas** con comprobación de que no se solapan. Mientras dura una reserva, el puesto aparece como **ocupado**.
-- **Histórico ampliado**: ocupaciones por un lado y, por otro, todas las reservas, averías, movimientos de puestos y cambios.
+- **Histórico**: ocupaciones por un lado y, por otro, todas las reservas, averías, movimientos de puestos y cambios.
+- **Diseño neón homogéneo y responsive**: todas las pantallas siguen el mismo estilo, y en tablet y móvil las tablas se convierten en tarjetas.
 
 Está hecha con PHP procedural y PDO, MySQL, HTML, CSS y JavaScript, más SweetAlert2 para los avisos y Font Awesome para los iconos. Estas dos librerías se cargan desde internet, así que para verlas bien hace falta conexión.
+
+---
+
+## Qué he hecho en este proyecto
+
+Resumen de todo lo que he añadido o cambiado para cumplir el enunciado. Cada punto se explica con detalle más abajo.
+
+### Base de datos · `sql/db_pj2_ampliem_GamingCenter.sql`
+
+- He rehecho el modelo: la antigua tabla de puestos se ha separado en **`modulos`** (el grupo, dentro de una sala) y **`puestos`** (la máquina física, que se puede mover o estar en el almacén).
+- **Tablas nuevas:** `reservas` (día, franja horaria y estado) e `historial` (reservas, averías, reparaciones, movimientos y cambios).
+- **`usuarios`** con columna `rol`: admin, gerente, gamemaster y mantenimiento.
+- **`salas`** con columna `imagen`.
+- **`puestos`** con dos estados por separado: uso (`lliure`/`ocupat`) y funcionamiento (`operatiu`/`averiat`).
+- **Datos de prueba completos y variados:** usuarios de todos los roles, salas con imagen, módulos, puestos en producción, en el almacén y averiados, ocupaciones, reservas y eventos del historial.
+
+### Funcionalidades nuevas
+
+| Requisito del enunciado | Dónde está |
+|---|---|
+| CRUD de usuarios con roles (se **eliminan**, no se deshabilitan) | `vistas/usuarios.php` + `procs/usuarios_proc.php` |
+| CRUD de salas con **imagen** que se puede cambiar | `vistas/gestion_salas.php` + `procs/salas_proc.php` |
+| CRUD de módulos | `vistas/gestion_modulos.php` + `procs/modulos_proc.php` |
+| CRUD de puestos e **inventario**: no se crean de la nada, se intercambian entre módulos | `vistas/inventario.php` + `procs/puestos_proc.php` |
+| **Mantenimiento**: retirar un puesto averiado de producción y volver a ponerlo en cualquier módulo | `vistas/inventario.php` + `procs/puestos_proc.php` |
+| **Reservas** de un día y una franja horaria, comprobando que son viables | `vistas/reservas.php` + `procs/reservas_proc.php` |
+| Una reserva se ve como **ocupación** durante su franja | `estadoPuesto()` en `includes/funciones.php` |
+| **Histórico** adaptado: ocupaciones y actividad en dos pestañas | `vistas/historico.php` |
+| Cambios (UPDATE) confirmados con **SweetAlert** | `pedirConfirmacion()` en `js/script.js` |
+| **Filtros sumativos** por varios campos en todos los listados | Todas las vistas de listado (`WHERE 1=1` + `AND`) |
+
+### Cambios en las pantallas que ya existían
+
+- **Panel (`dashboard.php`):** una barra de botones de gestión que cambia según el rol, la miniatura de cada sala y los contadores de libres y ocupados, que ya tienen en cuenta las reservas.
+- **Sala (`sala.php`):**
+  - La imagen de la sala en la cabecera y los puestos agrupados en cajas por módulo.
+  - Una leyenda con los 4 estados: libre, reservado, ocupado y averiado.
+  - Botones para ocupar o liberar todos los puestos de la sala.
+- **Ocupados (`ocupados.php`):** filtros por sala, gamemaster y origen (manual o reserva en curso), y el cierre de local solo para admin y gerente.
+- **Procesos de ocupar, liberar y cierre de local:** adaptados al nuevo modelo y a las reservas, con transacciones y con registro en el historial.
+- **He eliminado** la pantalla y los procesos antiguos de gamemasters y módulos: `gamemaster.php`, `crear_gamemaster_proc.php` y `gestionar_modulo_proc.php`. Ahora los sustituyen los CRUD nuevos.
+
+### Seguridad y sesiones
+
+- **`includes/proteger.php`** (nuevo): lo incluyen todas las páginas privadas. Comprueba la sesión, lee el usuario y su rol **de la base de datos** en cada página, crea el token de los formularios y tiene `permitirRoles()`.
+- Todos los formularios POST llevan un **token** que se comprueba con `hash_equals()`.
+- **`includes/avisos.php`** (nuevo): pasa los mensajes de éxito o error de `$_SESSION` a los SweetAlert.
+- **Validación doble** en todos los formularios nuevos: en JavaScript, para avisar al momento, y en PHP.
+
+### Diseño, responsive y mockup
+
+- **Estilo neón homogéneo** en todas las pantallas, con un color por sección.
+- **Responsive con cambios claros:** en tablet y en móvil las tablas pasan a ser tarjetas, y los formularios, botones y cabeceras se reorganizan.
+- **Mockup actualizado** en Figma con todas las pantallas nuevas, en versión de escritorio y de móvil: `documentacion/HIDDEN Izan.fig`.
 
 ---
 
@@ -59,7 +114,7 @@ historial ──N:1 usuarios
 | `reservas` | Puesto, cliente, día, hora de inicio y de fin, y estado (`activa` o `cancelada`). |
 | `historial` | Todo lo que no es una ocupación: reservas, cancelaciones, averías, reparaciones, movimientos de puestos y cambios en usuarios, salas y módulos. La descripción se guarda en texto, así se sigue leyendo aunque luego se borre el puesto o la sala. |
 
-**Por qué separamos `modulos` y `puestos`:** en el PJ5 cada fila de `modulos` era un puesto. Para tener inventario hacía falta distinguir el grupo (el módulo, que está en una sala) de la máquina (el puesto, que puede moverse entre módulos o estar en el almacén).
+**Por qué separamos `modulos` y `puestos`:** para tener inventario hace falta distinguir el grupo (el módulo, que está en una sala) de la máquina (el puesto, que puede moverse entre módulos o estar en el almacén).
 
 ### Datos de prueba
 
@@ -164,10 +219,49 @@ Todas las modificaciones (editar), eliminaciones, cancelaciones, retiradas, aver
 
 Dos pestañas:
 
-- **Ocupaciones**: como antes, con filtros por sala, gamemaster, tipo de módulo, puesto y día.
+- **Ocupaciones**: con filtros por sala, gamemaster, tipo de módulo, puesto y día.
 - **Reservas, averías y cambios**: la tabla `historial`, con filtros por tipo de evento, usuario, día y búsqueda de texto (puesto, sala, cliente...). Arriba sale un resumen con cuántos eventos hay de cada tipo.
 
 Cada proceso que cambia algo llama a `registrarHistorial()` **dentro de la misma transacción**, así nunca queda un cambio sin su registro ni un registro sin su cambio.
+
+---
+
+## Diseño y responsive
+
+Toda la aplicación sigue el mismo estilo oscuro con neón, el de las tarjetas del panel. El CSS está en dos ficheros: `css/styles.css` (escritorio) y `css/responsive.css` (los cambios para pantallas pequeñas).
+
+### Un color por pantalla
+
+Cada pantalla de gestión lleva en el `<body>` la clase `pagina-gestion` y una clase de sección:
+
+| Pantalla | Clase | Color |
+|---|---|---|
+| Inventario y mantenimiento | `seccion-inventario` | Verde |
+| Reservas | `seccion-reservas` | Amarillo |
+| Usuarios | `seccion-usuarios` | Naranja |
+| Módulos | `seccion-modulos` | Morado |
+| Salas e Histórico | `seccion-salas`, `seccion-historico` | Azul |
+
+La clase de sección solo define tres variables CSS: `--neon`, `--neon-suave` y `--neon-fondo`. Todas las reglas de `.pagina-gestion` usan esas variables para el borde y el brillo de las cajas, las esquinas marcadas, el título, los títulos de las tablas y el botón principal. Así, cambiando un color en un sitio, cambia toda la pantalla. Es la misma idea que `.tarjeta-pc`, `.tarjeta-consola` y `.tarjeta-vip` del panel.
+
+### Detalles de cada pantalla
+
+- **Salas:** cada sala es una tarjeta con su imagen grande arriba, del color de su tipo. La rejilla usa `grid-template-columns: repeat(auto-fill, minmax(260px, 1fr))`, así que se colocan tantas columnas como quepan sin escribir ningún `@media`.
+- **Reservas:** el estado sale en una etiqueta de color (pendiente, en curso, finalizada o cancelada). "En curso" lleva un punto que parpadea con una animación `@keyframes`. Las reservas de hoy llevan una raya amarilla y la etiqueta *Hoy*. Arriba hay contadores de hoy, en curso y pendientes.
+- **Usuarios:** cada usuario tiene un círculo con sus iniciales del color de su rol. Las iniciales se sacan con `mb_substr()`, para no romper las letras con tilde. Arriba hay un contador por rol, hecho con `GROUP BY rol`.
+- **Botones de acción:** van dentro de un `div.grupo-acciones` con `display: flex`, en una sola línea y con su icono.
+
+### Qué cambia al hacer la pantalla pequeña
+
+| Ancho | Qué pasa |
+|---|---|
+| Más de 1024 px | Tablas normales y formularios en una fila. |
+| Hasta 1024 px (tablet) | El título de la página sube a su propia línea. Los formularios pasan a dos columnas. **Las tablas se convierten en tarjetas, de dos en dos.** |
+| Hasta 768 px (móvil) | Una tarjeta por fila. La cabecera va en columna. Los botones ocupan todo el ancho y son más altos para pulsarlos con el dedo. Los contadores van en una rejilla de 2. |
+
+**Cómo se hace lo de las tablas en tarjetas:** con CSS se esconde el `thead`, el `tbody` pasa a ser un `grid` y cada `tr` se convierte en una tarjeta (`display: flex` en columna). Para que cada dato siga diciendo de qué columna es, cada celda enseña delante el título con `content: attr(data-label)`. Ese atributo `data-label` lo pone una función al final de `js/script.js`: recorre las tablas con `querySelectorAll` y copia el texto de cada `<th>` en las celdas de su misma columna. Así no hay que escribirlo a mano en todas las vistas.
+
+**Probar:** abre Inventario o Reservas y haz la ventana del navegador más estrecha, o usa el modo móvil de las herramientas de desarrollador (F12). Por debajo de 1024 px las filas pasan a ser tarjetas.
 
 ---
 
@@ -178,7 +272,7 @@ Cada proceso que cambia algo llama a `registrarHistorial()` **dentro de la misma
 - **Contraseñas** con `password_hash()` y `password_verify()`. El mensaje de error del login es el mismo si falla el usuario o la contraseña.
 - **Sesiones:** `session_regenerate_id(true)` al entrar, cabeceras *no-cache* en páginas privadas y en el logout, y si el usuario ya no existe en la BD se cierra su sesión.
 - **Permisos por rol en el servidor** en cada vista y cada proceso (`permitirRoles()`).
-- **Formularios POST con token:** todas las acciones que cambian datos van por POST y llevan un token de sesión que se comprueba con `hash_equals()`.
+- **Formularios POST con token:** las acciones de gestión (crear, editar, eliminar, reservar, cancelar, averías, cierre de local...) van por POST y llevan un token de sesión que se comprueba con `hash_equals()`. Ocupar o liberar un puesto desde su tarjeta es un enlace (GET) que se confirma con un SweetAlert, y el proceso comprueba el rol y que solo lo libere el gamemaster que lo ocupó.
 - **Validación doble:** JavaScript avisa al momento, pero PHP lo vuelve a comprobar todo.
 - **Subida de imágenes:** extensión en lista blanca, `getimagesize()`, tamaño máximo, nombre nuevo con `uniqid()` y nunca un `.php`.
 - **Transacciones** en todo lo que toca más de una tabla, y `UPDATE ... WHERE estado = 'lliure'` + `rowCount()` o `FOR UPDATE` para cuando dos personas pulsan a la vez.
@@ -191,8 +285,7 @@ Cada proceso que cambia algo llama a `registrarHistorial()` **dentro de la misma
 ├── index.php                 → nos manda al login
 ├── bd/conexion.php           → la conexión PDO
 ├── sql/
-│   ├── db_pj2_ampliem_GamingCenter.sql   → script de esta ampliación (el que hay que importar)
-│   └── db_pj5_gamingCenter.sql           → script de la versión anterior
+│   └── db_pj2_ampliem_GamingCenter.sql   → base de datos con los datos de prueba (la que hay que importar)
 ├── includes/
 │   ├── proteger.php          → sesión, usuario y rol desde la BD, token y permitirRoles()
 │   ├── funciones.php         → funciones y constantes (estado del puesto, imágenes, historial...)
@@ -208,22 +301,20 @@ Cada proceso que cambia algo llama a `registrarHistorial()` **dentro de la misma
 │   ├── cambiar_estado_proc.php, gestionar_sala_proc.php, cierre_local_proc.php
 │   ├── reservas_proc.php, puestos_proc.php
 │   └── salas_proc.php, modulos_proc.php, usuarios_proc.php
-├── js/script.js              → validaciones, filtros y confirmaciones SweetAlert
+├── js/script.js              → validaciones, filtros, confirmaciones SweetAlert y etiquetas de las tablas en móvil
 ├── css/                      → styles.css (escritorio) y responsive.css (tablet y móvil)
 ├── img/                      → imágenes de los puestos, logos, vídeo y img/salas/ (imágenes de las salas)
-└── documentacion/            → Gantt, plantilla de daily meeting y mockup de Figma
+└── documentacion/            → mockup de Figma
 ```
 
 Las **vistas** solo leen de la base de datos y pintan la página. Los **procesos** son los que cambian datos y, al acabar, nos devuelven a la vista con `header('Location: ...')` y `exit()`.
 
 ---
 
-## Proyecto base (PJ5) y equipo
-
-La versión anterior la hicimos en grupo: **Izan Naranjo** (coordinador), **Dani Mayorov** (impulsor), **Enric Venanci** (finalizador) y **Jun Hao Xiang** (support). Esta ampliación (PJ2) parte de esa base.
-
 ## Documentación
 
-- [Diagrama de Gantt](documentacion/Diagrama_de_Gantt_PJ5_F5_GamingCenter.xlsx)
-- [Plantilla de daily meeting](documentacion/Plantilla%20Scrum%20daily%20meeting%20-%20Grupo%202%20(DAW2).xlsx)
-- [Mockup en Figma](documentacion/HIDDEN.fig)
+- [Mockup en Figma](documentacion/HIDDEN%20Izan.fig): pantallas de escritorio y de móvil con todas las funcionalidades (panel, sala, reservas, inventario, usuarios, salas, módulos, ocupados, histórico y avisos SweetAlert).
+
+## Autor
+
+**Izan Naranjo** · DAW2

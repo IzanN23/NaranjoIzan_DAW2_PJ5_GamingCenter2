@@ -402,3 +402,201 @@
         height: 44px;
     }
 }
+
+
+/* =====================================================================
+   PANTALLAS DE GESTIÓN: CAMBIOS QUE SE NOTAN AL HACER LA PANTALLA PEQUEÑA
+   - Hasta 1024px (tablet o ventana estrecha): el título pasa arriba en su propia línea,
+     los formularios van en dos columnas y las TABLAS SE CONVIERTEN EN TARJETAS (2 por fila).
+   - Hasta 768px (móvil): una tarjeta por fila, botones grandes a todo el ancho y
+     los contadores de arriba en una rejilla de 2.
+   ===================================================================== */
+
+@media (max-width: 1024px) {
+
+    /* El título de la página se pone arriba del todo, centrado y ocupando toda la fila.
+       order: -1 lo coloca el primero dentro del flex de la cabecera */
+    .pagina-gestion .cabecera-titulo {
+        order: -1;
+        width: 100%;
+        text-align: center;
+    }
+
+    /* Formularios de alta en dos columnas (la mitad del ancho menos el hueco) */
+    .formulario-gamemaster .filtro {
+        flex: 1 1 calc(50% - 16px);
+    }
+
+    /* --- TABLAS COMO TARJETAS ---
+       1. Escondemos la fila de títulos (thead).
+       2. tbody pasa a ser una rejilla (grid) de 2 columnas.
+       3. Cada fila (tr) es una tarjeta: un flex en columna con una celda debajo de otra.
+       4. Cada celda enseña a la izquierda el nombre de su columna con content: attr(data-label).
+          Ese data-label lo pone script.js copiando el texto de los <th>. */
+    .tabla-historico-contenedor {
+        overflow-x: visible;
+    }
+
+    .tabla-historico thead {
+        display: none;
+    }
+
+    .tabla-historico {
+        display: block;
+    }
+
+    .tabla-historico tbody {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 16px;
+        padding: 16px;
+    }
+
+    .tabla-historico tr {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        background-color: var(--bg-input);
+        border: 1px solid var(--borde);
+        border-top: 3px solid var(--neon);
+        border-radius: var(--radio);
+        transition: box-shadow 0.2s;
+    }
+
+    .tabla-historico tbody tr:hover {
+        background-color: var(--bg-input);
+        box-shadow: 0 0 15px var(--neon-suave);
+    }
+
+    .tabla-historico td,
+    .tabla-historico tbody tr:last-child td {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding: 9px 14px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        white-space: normal;
+        text-align: right;
+    }
+
+    /* El nombre de la columna, pequeño y en gris a la izquierda de cada dato */
+    .tabla-historico td::before {
+        content: attr(data-label);
+        flex-shrink: 0;
+        color: var(--texto-secundario);
+        font-size: 0.7rem;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        text-align: left;
+    }
+
+    /* La primera celda hace de "título" de la tarjeta */
+    .tabla-historico td:first-child {
+        background-color: var(--neon-fondo);
+        font-weight: bold;
+    }
+
+    .tabla-historico td:last-child {
+        border-bottom: 0;
+    }
+
+    /* Los botones al final de la tarjeta, a la derecha y sin el texto "Acciones" delante */
+    .tabla-historico .celda-acciones {
+        justify-content: flex-end;
+        margin-top: auto;
+        padding-top: 12px;
+    }
+
+    .tabla-historico .celda-acciones::before {
+        content: none;
+    }
+
+    /* En la tarjeta, si los botones no caben en una línea, bajan a la siguiente */
+    .tabla-historico .grupo-acciones {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+    }
+
+    /* Reservas de hoy: en tarjeta se marca todo el borde en amarillo en vez de la raya de la celda */
+    .tabla-historico tr.fila-hoy {
+        border-color: var(--color-reservado);
+    }
+
+    .fila-hoy td:first-child {
+        box-shadow: none;
+    }
+
+    .celda-usuario {
+        justify-content: flex-end;
+    }
+}
+
+@media (max-width: 768px) {
+
+    /* En móvil el formulario ya va en columna (un campo debajo de otro): quitamos el 50% de arriba */
+    .formulario-gamemaster .filtro {
+        flex: 1 1 auto;
+    }
+
+    /* Contadores de arriba en una rejilla de 2 columnas */
+    .pagina-gestion .resumen-salas {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .pagina-gestion .resumen-sala {
+        justify-content: space-between;
+    }
+
+    /* En móvil, una tarjeta por fila */
+    .tabla-historico tbody {
+        grid-template-columns: 1fr;
+        gap: 12px;
+        padding: 12px;
+    }
+
+    /* Los botones ocupan todo el ancho y son más altos para pulsarlos con el dedo */
+    .grupo-acciones {
+        flex-wrap: wrap;
+        width: 100%;
+    }
+
+    .grupo-acciones form,
+    .grupo-acciones > a {
+        flex: 1 1 auto;
+    }
+
+    .grupo-acciones .boton-accion-sala {
+        width: 100%;
+        min-height: 42px;
+        text-align: center;
+    }
+
+    .grupo-acciones .formulario-asignar {
+        flex: 1 1 100%;
+        flex-wrap: wrap;
+    }
+
+    .formulario-asignar select {
+        flex: 1 1 100%;
+        max-width: 100%;
+        min-height: 42px;
+    }
+
+    /* Salas: la foto un poco más alta y menos margen alrededor de la rejilla */
+    .rejilla-salas {
+        padding: 12px;
+        gap: 14px;
+    }
+
+    .imagen-tarjeta-sala {
+        height: 180px;
+    }
+
+    .pagina-gestion .panel-historico::before,
+    .pagina-gestion .panel-historico::after {
+        width: 12px;
+        height: 12px;
+    }
+}

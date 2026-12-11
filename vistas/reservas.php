@@ -112,23 +112,39 @@ try {
 }
 
 // Calculamos en PHP cómo está cada reserva ahora mismo (comparando texto "fecha hora")
+// "clase" es la clase CSS de la etiqueta de color de cada estado (reserva-pendiente, reserva-en-curso...)
 $ahora = date('Y-m-d H:i:s');
+$hoy = date('Y-m-d');
+
+// Contadores para los recuadros de arriba (cuentan solo las reservas que salen con los filtros)
+$total_hoy = 0;
+$total_en_curso = 0;
+$total_pendientes = 0;
+
 foreach ($reservas as $i => $reserva) {
     $inicio = $reserva['fecha'] . ' ' . $reserva['hora_inicio'];
     $fin = $reserva['fecha'] . ' ' . $reserva['hora_fin'];
 
     if ($reserva['estado'] == 'cancelada') {
         $reservas[$i]['situacion'] = 'Cancelada';
-        $reservas[$i]['clase'] = 'texto-secundario';
+        $reservas[$i]['clase'] = 'reserva-cancelada';
     } elseif ($fin <= $ahora) {
         $reservas[$i]['situacion'] = 'Finalizada';
-        $reservas[$i]['clase'] = 'texto-secundario';
+        $reservas[$i]['clase'] = 'reserva-finalizada';
     } elseif ($inicio <= $ahora) {
         $reservas[$i]['situacion'] = 'En curso (ocupado)';
-        $reservas[$i]['clase'] = 'estado-ocupado';
+        $reservas[$i]['clase'] = 'reserva-en-curso';
+        $total_en_curso++;
     } else {
         $reservas[$i]['situacion'] = 'Pendiente';
-        $reservas[$i]['clase'] = 'estado-reservado';
+        $reservas[$i]['clase'] = 'reserva-pendiente';
+        $total_pendientes++;
+    }
+
+    // Las reservas de hoy que no están canceladas se resaltan en la tabla
+    $reservas[$i]['es_hoy'] = $reserva['fecha'] == $hoy && $reserva['estado'] != 'cancelada';
+    if ($reservas[$i]['es_hoy']) {
+        $total_hoy++;
     }
 
     // Se puede cancelar si no ha terminado. Un gamemaster solo cancela las suyas
@@ -147,10 +163,11 @@ foreach ($reservas as $i => $reserva) {
     <link rel="stylesheet" href="../css/styles.css">
     <link rel="stylesheet" href="../css/responsive.css">
 </head>
-<body class="pagina-historico">
+<!-- pagina-gestion + seccion-reservas: estilo neón de las pantallas de gestión, en amarillo (styles.css) -->
+<body class="pagina-historico pagina-gestion seccion-reservas">
     <header class="cabecera">
         <a href="dashboard.php" class="boton-volver">&lt; Volver al panel</a>
-        <h1 class="cabecera-titulo">Reservas</h1>
+        <h1 class="cabecera-titulo"><i class="fa-solid fa-calendar-check"></i>Reservas</h1>
         <div class="cabecera-acciones">
             <a href="ocupados.php" class="boton-cabecera">Ver Ocupados</a>
             <div class="usuario-activo"><i class="fa-solid fa-user"></i> <?php echo escapar($usuario_activo['nom_real']); ?> (<?php echo NOMBRES_ROL[$mi_rol]; ?>)</div>
@@ -160,6 +177,13 @@ foreach ($reservas as $i => $reserva) {
     <?php include '../includes/avisos.php'; ?>
 
     <main class="contenido-historico">
+        <!-- Resumen rápido (mismos recuadros que en inventario e histórico) -->
+        <div class="resumen-salas">
+            <div class="resumen-sala"><span class="resumen-nombre">Hoy</span><span class="resumen-total"><?php echo $total_hoy; ?></span></div>
+            <div class="resumen-sala"><span class="resumen-nombre">En curso ahora</span><span class="resumen-total estado-ocupado"><?php echo $total_en_curso; ?></span></div>
+            <div class="resumen-sala"><span class="resumen-nombre">Pendientes</span><span class="resumen-total"><?php echo $total_pendientes; ?></span></div>
+        </div>
+
         <section class="panel-historico panel-gamemasters">
             <div class="cabecera-historico-tabla">
                 <h2>Nueva reserva</h2>
@@ -275,8 +299,12 @@ foreach ($reservas as $i => $reserva) {
                         </thead>
                         <tbody>
                             <?php foreach ($reservas as $reserva) { ?>
-                                <tr>
-                                    <td><?php echo fechaBonita($reserva['fecha']); ?></td>
+                                <!-- Si la reserva es de hoy, la fila lleva la clase fila-hoy y la etiqueta "Hoy" -->
+                                <tr <?php if ($reserva['es_hoy']) { echo 'class="fila-hoy"'; } ?>>
+                                    <td>
+                                        <?php echo fechaBonita($reserva['fecha']); ?>
+                                        <?php if ($reserva['es_hoy']) { ?><span class="etiqueta-hoy">Hoy</span><?php } ?>
+                                    </td>
                                     <td><?php echo horaCorta($reserva['hora_inicio']); ?> - <?php echo horaCorta($reserva['hora_fin']); ?></td>
                                     <td><strong><?php echo escapar($reserva['codigo']); ?></strong></td>
                                     <td>
@@ -294,14 +322,19 @@ foreach ($reservas as $i => $reserva) {
                                             <?php echo escapar($reserva['nom_real'] . ' ' . $reserva['cognom_real']); ?>
                                         <?php } ?>
                                     </td>
-                                    <td><span class="<?php echo $reserva['clase']; ?>"><?php echo $reserva['situacion']; ?></span></td>
                                     <td>
+                                        <span class="etiqueta-rol <?php echo $reserva['clase']; ?>">
+                                            <?php if ($reserva['clase'] == 'reserva-en-curso') { ?><span class="punto-directo"></span><?php } ?>
+                                            <?php echo $reserva['situacion']; ?>
+                                        </span>
+                                    </td>
+                                    <td class="celda-acciones">
                                         <?php if ($reserva['cancelable']) { ?>
                                             <form method="POST" action="../procs/reservas_proc.php" data-confirmacion="cancelar" data-titulo="¿Cancelar la reserva de <?php echo escapar($reserva['cliente']); ?>?" data-texto="<?php echo escapar($reserva['codigo']); ?> el <?php echo fechaBonita($reserva['fecha']); ?> de <?php echo horaCorta($reserva['hora_inicio']); ?> a <?php echo horaCorta($reserva['hora_fin']); ?>. El puesto quedará libre en esa franja.">
                                                 <input type="hidden" name="token" value="<?php echo $_SESSION['token']; ?>">
                                                 <input type="hidden" name="id_reserva" value="<?php echo $reserva['id_reserva']; ?>">
                                                 <input type="hidden" name="accion" value="cancelar">
-                                                <button type="submit" class="boton-accion-sala boton-liberar-sala">Cancelar</button>
+                                                <button type="submit" class="boton-accion-sala boton-liberar-sala"><i class="fa-solid fa-xmark"></i>Cancelar</button>
                                             </form>
                                         <?php } ?>
                                     </td>

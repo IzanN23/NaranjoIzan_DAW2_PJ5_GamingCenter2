@@ -130,10 +130,11 @@ try {
     <link rel="stylesheet" href="../css/styles.css">
     <link rel="stylesheet" href="../css/responsive.css">
 </head>
-<body class="pagina-historico">
+<!-- pagina-gestion + seccion-inventario: estilo neón de las pantallas de gestión, en verde (styles.css) -->
+<body class="pagina-historico pagina-gestion seccion-inventario">
     <header class="cabecera">
         <a href="dashboard.php" class="boton-volver">&lt; Volver al panel</a>
-        <h1 class="cabecera-titulo">Inventario y mantenimiento</h1>
+        <h1 class="cabecera-titulo"><i class="fa-solid fa-screwdriver-wrench"></i>Inventario y mantenimiento</h1>
         <div class="cabecera-acciones">
             <?php if ($es_admin) { ?>
                 <a href="gestion_modulos.php" class="boton-cabecera">Módulos</a>
@@ -280,13 +281,15 @@ try {
                                         <?php } ?>
                                     </td>
                                     <td class="celda-acciones">
+                                        <!-- Todos los botones dentro de un div flex para que vayan en una sola línea -->
+                                        <div class="grupo-acciones">
                                         <?php if ($puesto['operativo'] == 'averiat') { ?>
                                             <!-- Averiado: solo se puede marcar como reparado (vuelve al almacén operativo) -->
                                             <form method="POST" action="../procs/puestos_proc.php" data-confirmacion="reparar" data-titulo="¿<?php echo escapar($puesto['codigo']); ?> ya está reparado?" data-texto="Quedará operativo en el almacén y se podrá meter en cualquier módulo.">
                                                 <input type="hidden" name="token" value="<?php echo $_SESSION['token']; ?>">
                                                 <input type="hidden" name="id_puesto" value="<?php echo $puesto['id_puesto']; ?>">
                                                 <input type="hidden" name="accion" value="reparar">
-                                                <button type="submit" class="boton-accion-sala">Marcar reparado</button>
+                                                <button type="submit" class="boton-accion-sala"><i class="fa-solid fa-check"></i>Marcar reparado</button>
                                             </form>
                                         <?php } elseif ($puesto['id_modulo'] === null) { ?>
                                             <!-- En el almacén y operativo: se puede meter en un módulo con hueco -->
@@ -300,7 +303,7 @@ try {
                                                         <option value="<?php echo $modulo['id_modulo']; ?>"><?php echo escapar($modulo['sala'] . ' · ' . $modulo['nombre'] . ' (' . $modulo['total'] . '/' . $modulo['capacidad'] . ')'); ?></option>
                                                     <?php } ?>
                                                 </select>
-                                                <button type="submit" class="boton-accion-sala">Añadir</button>
+                                                <button type="submit" class="boton-accion-sala"><i class="fa-solid fa-plus"></i>Añadir</button>
                                             </form>
                                         <?php } else { ?>
                                             <!-- En producción: se puede retirar al almacén -->
@@ -308,7 +311,7 @@ try {
                                                 <input type="hidden" name="token" value="<?php echo $_SESSION['token']; ?>">
                                                 <input type="hidden" name="id_puesto" value="<?php echo $puesto['id_puesto']; ?>">
                                                 <input type="hidden" name="accion" value="retirar">
-                                                <button type="submit" class="boton-accion-sala" <?php if ($puesto['estado'] == 'ocupat') { echo 'disabled title="Está ocupado"'; } ?>>Retirar</button>
+                                                <button type="submit" class="boton-accion-sala" <?php if ($puesto['estado'] == 'ocupat') { echo 'disabled title="Está ocupado"'; } ?>><i class="fa-solid fa-box-archive"></i>Retirar</button>
                                             </form>
                                         <?php } ?>
 
@@ -319,19 +322,20 @@ try {
                                                 <input type="hidden" name="id_puesto" value="<?php echo $puesto['id_puesto']; ?>">
                                                 <input type="hidden" name="accion" value="averia">
                                                 <input type="hidden" name="motivo" value="">
-                                                <button type="submit" class="boton-accion-sala boton-liberar-sala" <?php if ($puesto['estado'] == 'ocupat') { echo 'disabled title="Está ocupado"'; } ?>>Avería</button>
+                                                <button type="submit" class="boton-accion-sala boton-liberar-sala" <?php if ($puesto['estado'] == 'ocupat') { echo 'disabled title="Está ocupado"'; } ?>><i class="fa-solid fa-triangle-exclamation"></i>Avería</button>
                                             </form>
                                         <?php } ?>
 
                                         <?php if ($es_admin && $puesto['id_modulo'] === null) { ?>
-                                            <a href="inventario.php?editar=<?php echo $puesto['id_puesto']; ?>" class="boton-accion-sala">Editar</a>
+                                            <a href="inventario.php?editar=<?php echo $puesto['id_puesto']; ?>" class="boton-accion-sala"><i class="fa-solid fa-pen"></i>Editar</a>
                                             <form method="POST" action="../procs/puestos_proc.php" data-confirmacion="eliminar" data-titulo="¿Dar de baja <?php echo escapar($puesto['codigo']); ?>?" data-texto="Se borrará del inventario. Solo es posible si nunca se ha usado.">
                                                 <input type="hidden" name="token" value="<?php echo $_SESSION['token']; ?>">
                                                 <input type="hidden" name="id_puesto" value="<?php echo $puesto['id_puesto']; ?>">
                                                 <input type="hidden" name="accion" value="eliminar">
-                                                <button type="submit" class="boton-accion-sala boton-liberar-sala">Eliminar</button>
+                                                <button type="submit" class="boton-accion-sala boton-liberar-sala"><i class="fa-solid fa-trash"></i>Eliminar</button>
                                             </form>
                                         <?php } ?>
+                                        </div>
                                     </td>
                                 </tr>
                             <?php } ?>

@@ -70,6 +70,20 @@ try {
     $stmt = $conexion->prepare($sql);
     $stmt->execute($datos);
     $usuarios = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    // 3. Cuántas personas hay de cada rol (para los recuadros de arriba). Sin filtros: es el total del local
+    $stmt = $conexion->prepare("SELECT rol, COUNT(*) AS total FROM usuarios GROUP BY rol");
+    $stmt->execute();
+    $filas_rol = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    // Lo pasamos a un array rol => total, empezando todos en 0 por si algún rol no tiene a nadie
+    $total_por_rol = [];
+    foreach (NOMBRES_ROL as $valor => $texto) {
+        $total_por_rol[$valor] = 0;
+    }
+    foreach ($filas_rol as $fila) {
+        $total_por_rol[$fila['rol']] = $fila['total'];
+    }
 } catch (PDOException $e) {
     echo "Error al cargar los usuarios: " . $e->getMessage();
     die();
@@ -86,10 +100,11 @@ try {
     <link rel="stylesheet" href="../css/styles.css">
     <link rel="stylesheet" href="../css/responsive.css">
 </head>
-<body class="pagina-historico">
+<!-- pagina-gestion + seccion-usuarios: estilo neón de las pantallas de gestión, en naranja (styles.css) -->
+<body class="pagina-historico pagina-gestion seccion-usuarios">
     <header class="cabecera">
         <a href="dashboard.php" class="boton-volver">&lt; Volver al panel</a>
-        <h1 class="cabecera-titulo">Gestión de usuarios</h1>
+        <h1 class="cabecera-titulo"><i class="fa-solid fa-users"></i>Gestión de usuarios</h1>
         <div class="cabecera-acciones">
             <div class="usuario-activo"><i class="fa-solid fa-user"></i> <?php echo escapar($usuario_activo['nom_real']); ?> (<?php echo NOMBRES_ROL[$mi_rol]; ?>)</div>
         </div>
@@ -98,6 +113,16 @@ try {
     <?php include '../includes/avisos.php'; ?>
 
     <main class="contenido-historico">
+        <!-- Resumen: cuántas personas hay de cada rol -->
+        <div class="resumen-salas">
+            <?php foreach (NOMBRES_ROL as $valor => $texto) { ?>
+                <div class="resumen-sala">
+                    <span class="resumen-nombre"><?php echo $texto; ?></span>
+                    <span class="resumen-total"><?php echo $total_por_rol[$valor]; ?></span>
+                </div>
+            <?php } ?>
+        </div>
+
         <!-- Formulario de alta / edición. script.js lo valida antes de enviar y PHP lo vuelve a validar -->
         <section class="panel-historico panel-gamemasters">
             <div class="cabecera-historico-tabla">
@@ -202,21 +227,34 @@ try {
                         </thead>
                         <tbody>
                             <?php foreach ($usuarios as $usuario) { ?>
+                                <?php
+                                // Iniciales: primera letra del nombre y del apellido. mb_substr en vez de substr
+                                // para que no se rompan las letras con tilde (Á, Ñ...), que ocupan más de un byte
+                                $iniciales = mb_strtoupper(mb_substr($usuario['nom_real'], 0, 1) . mb_substr($usuario['cognom_real'], 0, 1));
+                                ?>
                                 <tr>
-                                    <td><?php echo escapar($usuario['username']); ?></td>
+                                    <td>
+                                        <!-- El círculo usa la clase rol-... para tener el color de su rol -->
+                                        <div class="celda-usuario">
+                                            <span class="avatar rol-<?php echo $usuario['rol']; ?>"><?php echo escapar($iniciales); ?></span>
+                                            <?php echo escapar($usuario['username']); ?>
+                                        </div>
+                                    </td>
                                     <td><?php echo escapar($usuario['nom_real']); ?></td>
                                     <td><?php echo escapar($usuario['cognom_real']); ?></td>
                                     <td><span class="etiqueta-rol rol-<?php echo $usuario['rol']; ?>"><?php echo NOMBRES_ROL[$usuario['rol']]; ?></span></td>
                                     <td class="celda-acciones">
-                                        <a href="usuarios.php?editar=<?php echo $usuario['id_usuario']; ?>" class="boton-accion-sala">Editar</a>
+                                        <div class="grupo-acciones">
+                                        <a href="usuarios.php?editar=<?php echo $usuario['id_usuario']; ?>" class="boton-accion-sala"><i class="fa-solid fa-pen"></i>Editar</a>
                                         <?php if ($usuario['id_usuario'] != $mi_id) { ?>
                                             <form method="POST" action="../procs/usuarios_proc.php" data-confirmacion="eliminar" data-titulo="¿Eliminar a <?php echo escapar($usuario['username']); ?>?" data-texto="Se borrará definitivamente. Su historial se conserva como 'usuario eliminado'.">
                                                 <input type="hidden" name="token" value="<?php echo $_SESSION['token']; ?>">
                                                 <input type="hidden" name="id_usuario" value="<?php echo $usuario['id_usuario']; ?>">
                                                 <input type="hidden" name="accion" value="eliminar">
-                                                <button type="submit" class="boton-accion-sala boton-liberar-sala" <?php if ($usuario['abiertas'] > 0) { echo 'disabled title="Tiene puestos ocupados ahora mismo"'; } ?>>Eliminar</button>
+                                                <button type="submit" class="boton-accion-sala boton-liberar-sala" <?php if ($usuario['abiertas'] > 0) { echo 'disabled title="Tiene puestos ocupados ahora mismo"'; } ?>><i class="fa-solid fa-trash"></i>Eliminar</button>
                                             </form>
                                         <?php } ?>
+                                        </div>
                                     </td>
                                 </tr>
                             <?php } ?>
