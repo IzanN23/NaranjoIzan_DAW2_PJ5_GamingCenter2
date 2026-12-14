@@ -230,7 +230,7 @@ Cada proceso que cambia algo llama a `registrarHistorial()` **dentro de la misma
 
 ## Diseño y responsive
 
-Toda la aplicación sigue el mismo estilo oscuro con neón, el de las tarjetas del panel. El CSS está en dos ficheros: `css/styles.css` (escritorio) y `css/responsive.css` (los cambios para pantallas pequeñas).
+Toda la aplicación sigue el mismo estilo oscuro con neón, el de las tarjetas del panel. Todo el CSS está en un solo fichero, `css/styles.css`: primero el diseño de escritorio y al final los cambios para pantallas pequeñas (`@media`).
 
 ### Un color por pantalla
 
@@ -304,7 +304,7 @@ La clase de sección solo define tres variables CSS: `--neon`, `--neon-suave` y 
 │   ├── reservas_proc.php, puestos_proc.php
 │   └── salas_proc.php, modulos_proc.php, usuarios_proc.php
 ├── js/script.js              → validaciones, filtros, confirmaciones SweetAlert y etiquetas de las tablas en móvil
-├── css/                      → styles.css (escritorio) y responsive.css (tablet y móvil)
+├── css/                      → styles.css (escritorio y, al final, tablet y móvil)
 ├── img/                      → imágenes de los puestos, logos, vídeo y img/salas/ (imágenes de las salas)
 └── documentacion/            → mockup de Figma
 ```

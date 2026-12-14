@@ -80,7 +80,6 @@ $zonas = [
     <link rel="icon" type="image/png" href="../img/logo-hidden-mini.png">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="../css/styles.css">
-    <link rel="stylesheet" href="../css/responsive.css">
 </head>
 <body class="pagina-panel">
     <!-- Vídeo de fondo -->
