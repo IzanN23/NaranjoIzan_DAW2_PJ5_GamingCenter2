@@ -108,7 +108,7 @@ $zonas = [
         <?php if ($mi_rol != 'mantenimiento') { ?>
             <a href="reservas.php" class="boton-cabecera"><i class="fa-solid fa-calendar-check"></i> Reservas</a>
         <?php } ?>
-        <?php if ($mi_rol == 'admin' || $mi_rol == 'mantenimiento') { ?>
+        <?php if ($mi_rol != 'gerente') { ?>
             <a href="inventario.php" class="boton-cabecera"><i class="fa-solid fa-screwdriver-wrench"></i> Inventario y mantenimiento</a>
         <?php } ?>
         <?php if ($mi_rol == 'admin') { ?>

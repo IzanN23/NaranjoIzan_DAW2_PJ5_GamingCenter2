@@ -18,7 +18,7 @@ Está hecha con PHP procedural y PDO, MySQL, HTML, CSS y JavaScript, más SweetA
 
 Resumen de todo lo que he añadido o cambiado para cumplir el enunciado. Cada punto se explica con detalle más abajo.
 
-### Base de datos · `sql/db_pj2_ampliem_GamingCenter.sql`
+### Base de datos · `sql/db_pj2_ampliem_gamingCenter.sql`
 
 - He rehecho el modelo: la antigua tabla de puestos se ha separado en **`modulos`** (el grupo, dentro de una sala) y **`puestos`** (la máquina física, que se puede mover o estar en el almacén).
 - **Tablas nuevas:** `reservas` (día, franja horaria y estado) e `historial` (reservas, averías, reparaciones, movimientos y cambios).
@@ -71,7 +71,7 @@ Resumen de todo lo que he añadido o cambiado para cumplir el enunciado. Cada pu
 ## Cómo ponerlo en marcha
 
 1. Copiamos la carpeta del proyecto dentro de `www` de Wamp.
-2. Arrancamos Wamp y, en phpMyAdmin, importamos [`sql/db_pj2_ampliem_GamingCenter.sql`](sql/db_pj2_ampliem_GamingCenter.sql). El script borra la base de datos `db_pj2_ampliem_gamingcenter` si ya existe y la vuelve a crear con todas las tablas y los datos de prueba.
+2. Arrancamos Wamp y, en phpMyAdmin, importamos [`sql/db_pj2_ampliem_gamingCenter.sql`](sql/db_pj2_ampliem_gamingCenter.sql). El script borra la base de datos `db_pj2_ampliem_gamingcenter` si ya existe y la vuelve a crear con todas las tablas y los datos de prueba.
 3. Comprobamos que [`bd/conexion.php`](bd/conexion.php) coincide con nuestro MySQL (por defecto `localhost`, usuario `root` y sin contraseña).
 4. Abrimos `http://localhost/<carpeta-del-proyecto>/`. El `index.php` nos manda al login.
 
@@ -87,7 +87,7 @@ Resumen de todo lo que he añadido o cambiado para cumplir el enunciado. Cada pu
 |---|---|---|
 | `admin` | Administrador | Todo lo de gestión: usuarios, salas, módulos e inventario. También hace reservas y el cierre de local. No ocupa ni libera puestos. |
 | `laura`, `nerea` | Gerente | Reservas (puede cancelar las de cualquiera), cierre de local y consultar el histórico. |
-| `izan`, `hao`, `enric`, `dani`, `paula` | Gamemaster | Ocupar y liberar puestos (uno a uno o toda la sala), hacer reservas y cancelar las suyas. |
+| `izan`, `hao`, `enric`, `dani`, `paula` | Gamemaster | Ocupar y liberar puestos (uno a uno o toda la sala), hacer reservas y cancelar las suyas. Consultar el inventario, meter y retirar puestos de los módulos y ampliar un módulo lleno. |
 | `marc`, `sergio` | Mantenimiento | Inventario: meter y retirar puestos de los módulos, marcar averías y reparaciones. |
 
 El rol se mira **en la base de datos en cada página** (en `includes/proteger.php`), no solo en la sesión. Si el admin cambia el rol de alguien o lo elimina, se nota en su siguiente clic. Esconder un botón no basta: todos los procesos vuelven a comprobar el rol con `permitirRoles()`.
@@ -161,20 +161,22 @@ Crear, editar y eliminar módulos. El listado usa `GROUP_CONCAT` para enseñar l
 - La capacidad no puede bajar por debajo de los puestos que ya tiene.
 - Al eliminar un módulo, **sus puestos vuelven al almacén** (no desaparecen del inventario). No se deja si tiene puestos ocupados o reservas pendientes.
 
-### 4. Inventario y mantenimiento (admin y mantenimiento) · `vistas/inventario.php`
+### 4. Inventario y mantenimiento (admin, mantenimiento y gamemaster) · `vistas/inventario.php`
 
 | Acción | Quién | Qué hace |
 |---|---|---|
 | Dar de alta | admin | Crea un puesto nuevo. **Siempre entra en el almacén.** |
-| Añadir a módulo | admin, mantenimiento | Mete un puesto del almacén en un módulo con hueco. |
-| Retirar | admin, mantenimiento | Devuelve el puesto al almacén (si está libre y sin reservas pendientes). |
+| Añadir a módulo | admin, mantenimiento, gamemaster | Mete un puesto del almacén en un módulo. Si está lleno, admin y gamemaster lo amplían (máximo 10). |
+| Retirar | admin, mantenimiento, gamemaster | Devuelve el puesto al almacén (si está libre y sin reservas pendientes). |
 | Avería | admin, mantenimiento | Lo retira **de producción**: sale de su módulo, queda `averiat` y se cancelan sus reservas pendientes. El motivo se pide en un SweetAlert. |
 | Marcar reparado | admin, mantenimiento | Vuelve a estar operativo en el almacén, listo para **cualquier** módulo. |
 | Editar / Eliminar | admin | Solo puestos del almacén. Eliminar solo si nunca se ha usado (para no perder historial). |
 
 **La regla del inventario** está en `procs/puestos_proc.php`: solo se puede añadir a un módulo un puesto que **existe, está en el almacén y funciona**, y solo si el módulo tiene hueco. El `UPDATE` repite esas condiciones en el `WHERE` y miramos `rowCount()`, y la fila del módulo se bloquea con `SELECT ... FOR UPDATE` dentro de la transacción para que dos personas no llenen a la vez el último hueco.
 
-**Probar (como `marc`):** marca el PC-02 como averiado. Ya no sale en la Sala 1 y en el histórico aparece la avería con el motivo. Después marca el PC-18 como reparado y añádelo al *Dúo B* de la Sala 2. Intenta añadir un puesto averiado o meter algo en un módulo lleno: no te deja.
+**Probar (como `marc`):** marca el PC-02 como averiado. Ya no sale en la Sala 1 y en el histórico aparece la avería con el motivo. Después marca el PC-18 como reparado y añádelo al *Dúo B* de la Sala 2. Con mantenimiento no se puede meter nada en un módulo lleno.
+
+**Probar (como `izan`):** en el inventario, filtra por *Almacén* y añade el PC-41 a un Dúo lleno: pasa de 2 a 3 puestos.
 
 ### 5. Reservas (gamemaster, gerente y admin) · `vistas/reservas.php`
 
@@ -285,7 +287,7 @@ La clase de sección solo define tres variables CSS: `--neon`, `--neon-suave` y 
 ├── index.php                 → nos manda al login
 ├── bd/conexion.php           → la conexión PDO
 ├── sql/
-│   └── db_pj2_ampliem_GamingCenter.sql   → base de datos con los datos de prueba (la que hay que importar)
+│   └── db_pj2_ampliem_gamingCenter.sql   → base de datos con los datos de prueba (la que hay que importar)
 ├── includes/
 │   ├── proteger.php          → sesión, usuario y rol desde la BD, token y permitirRoles()
 │   ├── funciones.php         → funciones y constantes (estado del puesto, imágenes, historial...)

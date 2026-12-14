@@ -174,6 +174,7 @@ if (!empty($secciones['solo'])) {
                     <button type="submit" class="boton-accion-sala boton-liberar-sala">Liberar mis puestos de esta sala</button>
                 </form>
                 <a href="reservas.php?id_sala=<?php echo $sala_activa['id_sala']; ?>" class="boton-accion-sala">Reservas de esta sala</a>
+                <a href="inventario.php?id_sala=almacen" class="boton-accion-sala">Añadir un puesto del almacén</a>
             </div>
         </section>
     <?php } elseif ($mi_rol == 'admin' || $mi_rol == 'mantenimiento') { ?>

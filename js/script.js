@@ -258,6 +258,20 @@ function validarFormulario(formulario) {
         }
     }
 
+    // Además del texto rojo bajo cada campo, avisamos con un SweetAlert
+    // (el de asignar ya tiene el suyo)
+    if (!valido && !formulario.classList.contains("formulario-asignar")) {
+        Swal.fire({
+            icon: "error",
+            title: "Revisa el formulario",
+            text: "Hay campos vacíos o con datos incorrectos.",
+            background: FONDO_MODAL,
+            color: TEXTO_MODAL,
+            confirmButtonColor: COLOR_NORMAL,
+            heightAuto: false
+        });
+    }
+
     return valido;
 }
 

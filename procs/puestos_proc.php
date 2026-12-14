@@ -2,7 +2,8 @@
 // PROCESO: INVENTARIO Y MANTENIMIENTO DE PUESTOS
 // Acciones (campo "accion" por POST desde vistas/inventario.php):
 // - crear, editar, eliminar   -> solo admin (alta y baja en el inventario)
-// - asignar, retirar          -> admin y mantenimiento (meter / sacar un puesto de un módulo)
+// - asignar, retirar          -> admin, mantenimiento y gamemaster (meter / sacar un puesto de un módulo)
+//                                 Si el módulo está lleno, admin y gamemaster lo amplían
 // - averia, reparar           -> admin y mantenimiento (retirar de producción / volver a operativo)
 
 require_once '../includes/proteger.php';
@@ -10,10 +11,15 @@ require_once '../includes/proteger.php';
 $volver = '../vistas/inventario.php';
 
 comprobarPost($volver);
-permitirRoles(['admin', 'mantenimiento'], $mi_rol, '../vistas/dashboard.php');
+permitirRoles(['admin', 'mantenimiento', 'gamemaster'], $mi_rol, '../vistas/dashboard.php');
 
 $accion = $_POST['accion'] ?? '';
 $id_puesto = $_POST['id_puesto'] ?? '';
+
+// El gamemaster puede mover puestos, pero las averías y reparaciones no son cosa suya
+if ($accion == 'averia' || $accion == 'reparar') {
+    permitirRoles(['admin', 'mantenimiento'], $mi_rol, $volver);
+}
 
 // Condición SQL de "reserva pendiente": activa y que todavía no ha terminado
 $sql_pendiente = "r.estado = 'activa' AND (r.fecha > CURDATE() OR (r.fecha = CURDATE() AND r.hora_fin > CURTIME()))";
@@ -152,7 +158,8 @@ try {
             if (!$modulo) {
                 $conexion->rollBack();
                 $_SESSION['error'] = 'El módulo elegido no existe.';
-            } elseif ($fila['total'] >= $modulo['capacidad']) {
+            } elseif ($fila['total'] >= $modulo['capacidad'] && ($mi_rol == 'mantenimiento' || $fila['total'] >= 10)) {
+                // Lleno y no se puede ampliar: por el rol o porque ya tiene el máximo
                 $conexion->rollBack();
                 $_SESSION['error'] = 'El módulo ' . $modulo['nombre'] . ' ya está completo (' . $modulo['capacidad'] . ' puestos).';
             } else {
@@ -161,6 +168,13 @@ try {
                 $stmt->execute([$id_modulo, $id_puesto]);
 
                 if ($stmt->rowCount() == 1) {
+                    // Si el módulo estaba lleno (un Dúo para 3 clientes), subimos su capacidad
+                    if ($fila['total'] >= $modulo['capacidad']) {
+                        $nueva_capacidad = $fila['total'] + 1;
+                        $stmt = $conexion->prepare("UPDATE modulos SET capacidad = ? WHERE id_modulo = ?");
+                        $stmt->execute([$nueva_capacidad, $id_modulo]);
+                        registrarHistorial($conexion, $mi_id, 'modulo', 'Capacidad del módulo ' . $modulo['nombre'] . ' (' . $modulo['sala'] . ') ampliada a ' . $nueva_capacidad . ' puestos');
+                    }
                     registrarHistorial($conexion, $mi_id, 'asignacion', $codigo . ' añadido a ' . $modulo['nombre'] . ' (' . $modulo['sala'] . ')');
                     $conexion->commit();
                     $_SESSION['exito'] = $codigo . ' ya está en ' . $modulo['nombre'] . ' (' . $modulo['sala'] . ').';

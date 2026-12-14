@@ -1,15 +1,18 @@
 <?php
-// VISTA: INVENTARIO Y MANTENIMIENTO (admin y mantenimiento)
+// VISTA: INVENTARIO Y MANTENIMIENTO (admin, mantenimiento y gamemaster)
 // Todos los puestos (llocs de joc) del local, estén en una sala o en el almacén.
 // - Admin: da de alta, edita y elimina puestos del inventario.
-// - Admin y mantenimiento: meten puestos en módulos, los retiran al almacén,
-//   los marcan como averiados (fuera de producción) y los vuelven a poner operativos.
+// - Admin, mantenimiento y gamemaster: meten puestos en módulos y los retiran al almacén.
+// - Admin y gamemaster: pueden ampliar un módulo lleno al añadirle un puesto.
+// - Admin y mantenimiento: marcan averías (fuera de producción) y reparaciones.
 
 require_once '../includes/proteger.php';
 
-permitirRoles(['admin', 'mantenimiento'], $mi_rol, 'dashboard.php');
+permitirRoles(['admin', 'mantenimiento', 'gamemaster'], $mi_rol, 'dashboard.php');
 
 $es_admin = $mi_rol == 'admin';
+$puede_averiar = $mi_rol == 'admin' || $mi_rol == 'mantenimiento';
+$puede_ampliar = $mi_rol == 'admin' || $mi_rol == 'gamemaster';
 
 // Filtros sumativos (vacíos = no filtran)
 $filtro_codigo = '';
@@ -54,13 +57,15 @@ try {
         }
     }
 
-    // 2. Módulos que tienen hueco, para el desplegable de "Asignar a módulo"
-    $sql = "SELECT m.id_modulo, m.nombre, m.capacidad, s.nombre AS sala, COUNT(p.id_puesto) AS total
+    // 2. Módulos para el desplegable de "Asignar a módulo": los que tienen hueco y,
+    //    si el rol puede ampliar, también los llenos (hasta el máximo de 10 puestos)
+    $limite = $puede_ampliar ? "10" : "m.capacidad";
+    $sql ="SELECT m.id_modulo, m.nombre, m.capacidad, s.nombre AS sala, COUNT(p.id_puesto) AS total
             FROM modulos m
             JOIN salas s ON m.id_sala = s.id_sala
             LEFT JOIN puestos p ON p.id_modulo = m.id_modulo
             GROUP BY m.id_modulo, m.nombre, m.capacidad, s.nombre, s.id_sala
-            HAVING total < m.capacidad
+            HAVING total < $limite
             ORDER BY s.id_sala, m.nombre";
     $stmt = $conexion->prepare($sql);
     $stmt->execute();
@@ -283,7 +288,9 @@ try {
                                     <td class="celda-acciones">
                                         <!-- Todos los botones dentro de un div flex para que vayan en una sola línea -->
                                         <div class="grupo-acciones">
-                                        <?php if ($puesto['operativo'] == 'averiat') { ?>
+                                        <?php if ($puesto['operativo'] == 'averiat' && !$puede_averiar) { ?>
+                                            <span class="texto-secundario">Pendiente de reparar</span>
+                                        <?php } elseif ($puesto['operativo'] == 'averiat') { ?>
                                             <!-- Averiado: solo se puede marcar como reparado (vuelve al almacén operativo) -->
                                             <form method="POST" action="../procs/puestos_proc.php" data-confirmacion="reparar" data-titulo="¿<?php echo escapar($puesto['codigo']); ?> ya está reparado?" data-texto="Quedará operativo en el almacén y se podrá meter en cualquier módulo.">
                                                 <input type="hidden" name="token" value="<?php echo $_SESSION['token']; ?>">
@@ -293,14 +300,14 @@ try {
                                             </form>
                                         <?php } elseif ($puesto['id_modulo'] === null) { ?>
                                             <!-- En el almacén y operativo: se puede meter en un módulo con hueco -->
-                                            <form method="POST" action="../procs/puestos_proc.php" class="formulario-asignar" data-confirmacion="asignar" data-titulo="¿Añadir <?php echo escapar($puesto['codigo']); ?> al módulo elegido?" data-texto="El puesto pasará a estar en producción.">
+                                            <form method="POST" action="../procs/puestos_proc.php" class="formulario-asignar" data-confirmacion="asignar" data-titulo="¿Añadir <?php echo escapar($puesto['codigo']); ?> al módulo elegido?" data-texto="El puesto pasará a estar en producción. Si el módulo está lleno, se ampliará.">
                                                 <input type="hidden" name="token" value="<?php echo $_SESSION['token']; ?>">
                                                 <input type="hidden" name="id_puesto" value="<?php echo $puesto['id_puesto']; ?>">
                                                 <input type="hidden" name="accion" value="asignar">
                                                 <select name="id_modulo" aria-label="Módulo de destino" required>
                                                     <option value="">Elige módulo</option>
                                                     <?php foreach ($modulos_con_hueco as $modulo) { ?>
-                                                        <option value="<?php echo $modulo['id_modulo']; ?>"><?php echo escapar($modulo['sala'] . ' · ' . $modulo['nombre'] . ' (' . $modulo['total'] . '/' . $modulo['capacidad'] . ')'); ?></option>
+                                                        <option value="<?php echo $modulo['id_modulo']; ?>"><?php echo escapar($modulo['sala'] . ' · ' . $modulo['nombre'] . ' (' . $modulo['total'] . '/' . $modulo['capacidad'] . ')' . ($modulo['total'] >= $modulo['capacidad'] ? ' - ampliar' : '')); ?></option>
                                                     <?php } ?>
                                                 </select>
                                                 <button type="submit" class="boton-accion-sala"><i class="fa-solid fa-plus"></i>Añadir</button>
@@ -315,7 +322,7 @@ try {
                                             </form>
                                         <?php } ?>
 
-                                        <?php if ($puesto['operativo'] == 'operatiu') { ?>
+                                        <?php if ($puesto['operativo'] == 'operatiu' && $puede_averiar) { ?>
                                             <!-- Avería: script.js pide el motivo en un SweetAlert y lo mete en el campo oculto -->
                                             <form method="POST" action="../procs/puestos_proc.php" data-confirmacion="averia" data-titulo="Retirar <?php echo escapar($puesto['codigo']); ?> de producción" data-texto="Escribe qué le pasa. Sus reservas pendientes se cancelarán.">
                                                 <input type="hidden" name="token" value="<?php echo $_SESSION['token']; ?>">
