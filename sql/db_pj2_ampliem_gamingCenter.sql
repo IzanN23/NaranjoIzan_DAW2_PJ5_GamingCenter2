@@ -82,6 +82,7 @@ CREATE TABLE historial (
     tipo ENUM('reserva','cancelacion','averia','reparacion','asignacion','retirada','inventario','usuario','sala','modulo','cierre') NOT NULL,
     descripcion VARCHAR(255) NOT NULL,
     fecha DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    id_reserva INT NULL, -- reserva a la que se refiere el registro (para borrarlo al eliminar la reserva)
     FOREIGN KEY (id_usuario) REFERENCES usuarios (id_usuario)
 ) ENGINE=InnoDB;
 
@@ -402,3 +403,9 @@ INSERT INTO historial (id_usuario, tipo, descripcion, fecha) VALUES
 (8, 'averia',      'SIM-13 marcado como averiado en el almacén. Motivo: volante sin respuesta', '2026-12-07 10:05:00'),
 (7, 'reparacion',  'MND-13 reparado y operativo de nuevo', '2026-12-07 12:30:00'),
 (1, 'modulo',      'Capacidad del módulo Zona Solo (SALA 4: PC STANDARD) cambiada a 3 puestos', '2026-12-08 09:30:00');
+
+-- Enlazamos con su reserva los registros de las reservas de prueba (ids 1 a 4 de la tabla reservas)
+UPDATE historial SET id_reserva = 1 WHERE descripcion LIKE 'Reserva de VIP-01%';
+UPDATE historial SET id_reserva = 2 WHERE descripcion LIKE 'Reserva de VIP-02%';
+UPDATE historial SET id_reserva = 3 WHERE descripcion LIKE 'Reserva de SIM-01%';
+UPDATE historial SET id_reserva = 4 WHERE descripcion LIKE '%SIM-02%';

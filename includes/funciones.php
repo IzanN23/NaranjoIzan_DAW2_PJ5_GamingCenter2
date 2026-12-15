@@ -204,9 +204,10 @@ function horaCorta($hora) {
 }
 
 // Apunta una acción en la tabla historial. La llamamos desde los procesos,
-// normalmente dentro de la misma transacción que el cambio que registra
-function registrarHistorial($conexion, $id_usuario, $tipo, $descripcion) {
-    $stmt = $conexion->prepare("INSERT INTO historial (id_usuario, tipo, descripcion, fecha) VALUES (?, ?, ?, NOW())");
-    $stmt->execute([$id_usuario, $tipo, $descripcion]);
+// normalmente dentro de la misma transacción que el cambio que registra.
+// Si es de una reserva, se pasa su id para poder borrar el registro al eliminar la reserva
+function registrarHistorial($conexion, $id_usuario, $tipo, $descripcion, $id_reserva = null) {
+    $stmt = $conexion->prepare("INSERT INTO historial (id_usuario, tipo, descripcion, fecha, id_reserva) VALUES (?, ?, ?, NOW(), ?)");
+    $stmt->execute([$id_usuario, $tipo, $descripcion, $id_reserva]);
 }
 ?>

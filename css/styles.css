@@ -1767,6 +1767,20 @@ a.boton-accion-sala {
     box-shadow: inset 3px 0 0 var(--color-reservado);
 }
 
+/* Reserva que se está modificando: borde y fondo suave con el color neón de la sección */
+.fila-editando td {
+    background-color: var(--neon-fondo);
+}
+
+.fila-editando td:first-child {
+    box-shadow: inset 3px 0 0 var(--neon);
+}
+
+/* Panel de modificar reserva: mismo neón de la sección, con un poco más de brillo */
+.panel-modificar {
+    box-shadow: 0 0 18px var(--neon-suave);
+}
+
 .etiqueta-hoy {
     margin-left: 6px;
     padding: 1px 7px;

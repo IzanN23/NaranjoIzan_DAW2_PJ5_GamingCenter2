@@ -242,6 +242,8 @@ function validarFormulario(formulario) {
         valido = validarFormPuesto();
     } else if (formulario.id == "formulario-reserva") {
         valido = validarFormReserva();
+    } else if (formulario.id == "formulario-editar-reserva") {
+        valido = validarFormEditarReserva();
     } else if (formulario.classList.contains("formulario-asignar")) {
         // Asignar un puesto a un módulo: hay que elegir el módulo
         if (formulario.elements["id_modulo"].value === "") {
@@ -413,9 +415,6 @@ function horaTexto() {
 function validarFormReserva() {
     const puesto = document.getElementById("reserva-puesto").value;
     const cliente = document.getElementById("reserva-cliente").value.trim();
-    const fecha = document.getElementById("reserva-fecha").value;
-    const inicio = document.getElementById("reserva-inicio").value;
-    const fin = document.getElementById("reserva-fin").value;
     let valido = true;
 
     if (puesto === "") {
@@ -430,33 +429,49 @@ function validarFormReserva() {
         ponerError("reserva-cliente", "");
     }
 
+    // El día y las horas se validan igual al crear (prefijo "reserva") que al modificar (prefijo "editar")
+    return validarFranjaReserva("reserva") && valido;
+}
+
+function validarFormEditarReserva() {
+    return validarFranjaReserva("editar");
+}
+
+// Valida el día y la franja horaria. El prefijo es el de los ids de los campos:
+// prefijo-fecha, prefijo-inicio y prefijo-fin (y sus -error)
+function validarFranjaReserva(prefijo) {
+    const fecha = document.getElementById(prefijo + "-fecha").value;
+    const inicio = document.getElementById(prefijo + "-inicio").value;
+    const fin = document.getElementById(prefijo + "-fin").value;
+    let valido = true;
+
     // Las fechas "AAAA-MM-DD" y las horas "HH:MM" se pueden comparar como texto
     if (fecha === "") {
-        valido = ponerError("reserva-fecha", "Elige el día.") && valido;
+        valido = ponerError(prefijo + "-fecha", "Elige el día.") && valido;
     } else if (fecha < hoyTexto()) {
-        valido = ponerError("reserva-fecha", "No se puede reservar un día que ya ha pasado.") && valido;
+        valido = ponerError(prefijo + "-fecha", "No se puede elegir un día que ya ha pasado.") && valido;
     } else {
-        ponerError("reserva-fecha", "");
+        ponerError(prefijo + "-fecha", "");
     }
 
     if (inicio === "") {
-        valido = ponerError("reserva-inicio", "Elige la hora de inicio.") && valido;
+        valido = ponerError(prefijo + "-inicio", "Elige la hora de inicio.") && valido;
     } else if (inicio < HORA_APERTURA) {
-        valido = ponerError("reserva-inicio", "El local abre a las " + HORA_APERTURA + ".") && valido;
+        valido = ponerError(prefijo + "-inicio", "El local abre a las " + HORA_APERTURA + ".") && valido;
     } else if (fecha === hoyTexto() && inicio < horaTexto()) {
-        valido = ponerError("reserva-inicio", "Esa hora de hoy ya ha pasado.") && valido;
+        valido = ponerError(prefijo + "-inicio", "Esa hora de hoy ya ha pasado.") && valido;
     } else {
-        ponerError("reserva-inicio", "");
+        ponerError(prefijo + "-inicio", "");
     }
 
     if (fin === "") {
-        valido = ponerError("reserva-fin", "Elige la hora de fin.") && valido;
+        valido = ponerError(prefijo + "-fin", "Elige la hora de fin.") && valido;
     } else if (fin > HORA_CIERRE) {
-        valido = ponerError("reserva-fin", "El local cierra a las " + HORA_CIERRE + ".") && valido;
+        valido = ponerError(prefijo + "-fin", "El local cierra a las " + HORA_CIERRE + ".") && valido;
     } else if (inicio !== "" && fin <= inicio) {
-        valido = ponerError("reserva-fin", "Tiene que ser después de la hora de inicio.") && valido;
+        valido = ponerError(prefijo + "-fin", "Tiene que ser después de la hora de inicio.") && valido;
     } else {
-        ponerError("reserva-fin", "");
+        ponerError(prefijo + "-fin", "");
     }
 
     return valido;

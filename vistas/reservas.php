@@ -2,6 +2,8 @@
 // VISTA: RESERVAS ANTICIPADAS (gamemaster, gerente y admin)
 // Arriba el formulario para reservar un puesto un día y una franja horaria; abajo el listado
 // con filtros sumativos. Mientras una reserva está en su franja, el puesto sale OCUPADO en la sala.
+// Cada reserva se puede cancelar, eliminar (también se quita del histórico) y, si aún no ha
+// empezado, modificar (reservas.php?editar=id rellena el formulario de modificar).
 
 require_once '../includes/proteger.php';
 
@@ -106,9 +108,41 @@ try {
     $stmt = $conexion->prepare($sql);
     $stmt->execute($datos);
     $reservas = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    // 3. Si nos piden modificar una reserva (?editar=id), la cargamos para rellenar el formulario
+    $reserva_editar = false;
+    if (isset($_GET['editar']) && esId($_GET['editar'])) {
+        $sql = "SELECT r.id_reserva, r.cliente, r.fecha, r.hora_inicio, r.hora_fin, r.estado, r.id_usuario, p.codigo
+                FROM reservas r JOIN puestos p ON r.id_puesto = p.id_puesto
+                WHERE r.id_reserva = ?";
+        $stmt = $conexion->prepare($sql);
+        $stmt->execute([$_GET['editar']]);
+        $reserva_editar = $stmt->fetch(PDO::FETCH_ASSOC);
+    }
 } catch (PDOException $e) {
     echo "Error al cargar las reservas: " . $e->getMessage();
     die();
+}
+
+// Comprobamos que la reserva se pueda modificar: existe, está activa, es del usuario (si es gamemaster)
+// y todavía no ha empezado. Si no, volvemos al listado con el aviso
+$editando = false;
+if (isset($_GET['editar'])) {
+    $error_editar = '';
+    if (!$reserva_editar || $reserva_editar['estado'] != 'activa') {
+        $error_editar = 'Esa reserva no existe o está cancelada.';
+    } elseif ($mi_rol == 'gamemaster' && $reserva_editar['id_usuario'] != $mi_id) {
+        $error_editar = 'Solo puedes modificar las reservas que has hecho tú.';
+    } elseif ($reserva_editar['fecha'] . ' ' . $reserva_editar['hora_inicio'] < date('Y-m-d H:i:s')) {
+        $error_editar = 'Las reservas con fecha y hora anteriores a la actual no se pueden modificar.';
+    }
+
+    if ($error_editar != '') {
+        $_SESSION['error'] = $error_editar;
+        header('Location: reservas.php');
+        exit();
+    }
+    $editando = true;
 }
 
 // Calculamos en PHP cómo está cada reserva ahora mismo (comparando texto "fecha hora")
@@ -147,9 +181,17 @@ foreach ($reservas as $i => $reserva) {
         $total_hoy++;
     }
 
-    // Se puede cancelar si no ha terminado. Un gamemaster solo cancela las suyas
-    $reservas[$i]['cancelable'] = $reserva['estado'] == 'activa' && $fin > $ahora
-        && ($mi_rol != 'gamemaster' || $reserva['id_usuario'] == $mi_id);
+    // Un gamemaster solo toca las reservas suyas; el gerente y el admin, cualquiera
+    $es_mia = $mi_rol != 'gamemaster' || $reserva['id_usuario'] == $mi_id;
+
+    // Se puede cancelar si no ha terminado
+    $reservas[$i]['cancelable'] = $reserva['estado'] == 'activa' && $fin > $ahora && $es_mia;
+
+    // Se puede modificar si está activa y todavía no ha empezado
+    $reservas[$i]['modificable'] = $reserva['estado'] == 'activa' && $inicio >= $ahora && $es_mia;
+
+    // Se puede eliminar en cualquier estado (se borra también del historial)
+    $reservas[$i]['eliminable'] = $es_mia;
 }
 ?>
 <!DOCTYPE html>
@@ -182,6 +224,37 @@ foreach ($reservas as $i => $reserva) {
             <div class="resumen-sala"><span class="resumen-nombre">En curso ahora</span><span class="resumen-total estado-ocupado"><?php echo $total_en_curso; ?></span></div>
             <div class="resumen-sala"><span class="resumen-nombre">Pendientes</span><span class="resumen-total"><?php echo $total_pendientes; ?></span></div>
         </div>
+
+        <?php if ($editando) { ?>
+        <!-- Formulario de modificar: solo cambia el día y la franja horaria. El servidor vuelve a comprobar que sea viable -->
+        <section class="panel-historico panel-gamemasters panel-modificar">
+            <div class="cabecera-historico-tabla">
+                <h2>Modificar reserva: <?php echo escapar($reserva_editar['codigo']); ?> · <?php echo escapar($reserva_editar['cliente']); ?></h2>
+                <a href="reservas.php" class="boton-limpiar">Cancelar edición</a>
+            </div>
+            <form method="POST" action="../procs/reservas_proc.php" id="formulario-editar-reserva" class="formulario-gamemaster" novalidate data-confirmacion="modificar" data-titulo="¿Guardar los cambios de la reserva?" data-texto="La reserva de <?php echo escapar($reserva_editar['cliente']); ?> pasará a la nueva fecha y franja horaria.">
+                <input type="hidden" name="id_reserva" value="<?php echo $reserva_editar['id_reserva']; ?>">
+                <input type="hidden" name="accion" value="modificar">
+
+                <div class="filtro">
+                    <label for="editar-fecha">Día</label>
+                    <input type="date" id="editar-fecha" name="fecha" min="<?php echo date('Y-m-d'); ?>" value="<?php echo escapar($reserva_editar['fecha']); ?>">
+                    <small id="editar-fecha-error" class="error-campo"></small>
+                </div>
+                <div class="filtro">
+                    <label for="editar-inicio">Desde</label>
+                    <input type="time" id="editar-inicio" name="hora_inicio" min="<?php echo HORA_APERTURA; ?>" max="<?php echo HORA_CIERRE; ?>" value="<?php echo horaCorta($reserva_editar['hora_inicio']); ?>">
+                    <small id="editar-inicio-error" class="error-campo"></small>
+                </div>
+                <div class="filtro">
+                    <label for="editar-fin">Hasta</label>
+                    <input type="time" id="editar-fin" name="hora_fin" min="<?php echo HORA_APERTURA; ?>" max="<?php echo HORA_CIERRE; ?>" value="<?php echo horaCorta($reserva_editar['hora_fin']); ?>">
+                    <small id="editar-fin-error" class="error-campo"></small>
+                </div>
+                <button type="submit" class="boton-filtrar">Guardar cambios</button>
+            </form>
+        </section>
+        <?php } ?>
 
         <section class="panel-historico panel-gamemasters">
             <div class="cabecera-historico-tabla">
@@ -299,7 +372,7 @@ foreach ($reservas as $i => $reserva) {
                         <tbody>
                             <?php foreach ($reservas as $reserva) { ?>
                                 <!-- Si la reserva es de hoy, la fila lleva la clase fila-hoy y la etiqueta "Hoy" -->
-                                <tr <?php if ($reserva['es_hoy']) { echo 'class="fila-hoy"'; } ?>>
+                                <tr class="<?php if ($reserva['es_hoy']) { echo 'fila-hoy '; } if ($editando && $reserva['id_reserva'] == $reserva_editar['id_reserva']) { echo 'fila-editando'; } ?>">
                                     <td>
                                         <?php echo fechaBonita($reserva['fecha']); ?>
                                         <?php if ($reserva['es_hoy']) { ?><span class="etiqueta-hoy">Hoy</span><?php } ?>
@@ -328,6 +401,10 @@ foreach ($reservas as $i => $reserva) {
                                         </span>
                                     </td>
                                     <td class="celda-acciones">
+                                        <div class="grupo-acciones">
+                                        <?php if ($reserva['modificable']) { ?>
+                                            <a href="reservas.php?editar=<?php echo $reserva['id_reserva']; ?>" class="boton-accion-sala"><i class="fa-solid fa-pen"></i>Modificar</a>
+                                        <?php } ?>
                                         <?php if ($reserva['cancelable']) { ?>
                                             <form method="POST" action="../procs/reservas_proc.php" data-confirmacion="cancelar" data-titulo="¿Cancelar la reserva de <?php echo escapar($reserva['cliente']); ?>?" data-texto="<?php echo escapar($reserva['codigo']); ?> el <?php echo fechaBonita($reserva['fecha']); ?> de <?php echo horaCorta($reserva['hora_inicio']); ?> a <?php echo horaCorta($reserva['hora_fin']); ?>. El puesto quedará libre en esa franja.">
                                                 <input type="hidden" name="token" value="<?php echo $_SESSION['token']; ?>">
@@ -336,6 +413,14 @@ foreach ($reservas as $i => $reserva) {
                                                 <button type="submit" class="boton-accion-sala boton-liberar-sala"><i class="fa-solid fa-xmark"></i>Cancelar</button>
                                             </form>
                                         <?php } ?>
+                                        <?php if ($reserva['eliminable']) { ?>
+                                            <form method="POST" action="../procs/reservas_proc.php" data-confirmacion="eliminar" data-titulo="¿Eliminar la reserva de <?php echo escapar($reserva['cliente']); ?>?" data-texto="<?php echo escapar($reserva['codigo']); ?> el <?php echo fechaBonita($reserva['fecha']); ?> de <?php echo horaCorta($reserva['hora_inicio']); ?> a <?php echo horaCorta($reserva['hora_fin']); ?>. Se borrará definitivamente y también desaparecerá del histórico.">
+                                                <input type="hidden" name="id_reserva" value="<?php echo $reserva['id_reserva']; ?>">
+                                                <input type="hidden" name="accion" value="eliminar">
+                                                <button type="submit" class="boton-accion-sala boton-liberar-sala"><i class="fa-solid fa-trash"></i>Eliminar</button>
+                                            </form>
+                                        <?php } ?>
+                                        </div>
                                     </td>
                                 </tr>
                             <?php } ?>
